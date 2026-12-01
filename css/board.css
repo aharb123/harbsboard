@@ -1,45 +1,49 @@
 /* Board colours, highlights, move markers, coordinates and pieces for Chessground. */
-body[data-theme=blue]  { --light-sq: #f0f0f0; --dark-sq: #8fa3c7; --selected: rgba(255,215,60,.55); --last-move: rgba(255,215,60,.38); }
-body[data-theme=slate] { --light-sq: #dbe2e8; --dark-sq: #95a5b5; --selected: rgba(60,140,250,.55);  --last-move: rgba(60,140,250,.45); }
+body[data-theme=blue]  { --light-sq: #f0f0f0; --dark-sq: #8fa3c7; --selected: rgba(255,215,60,.55); --last-move: rgba(255,215,60,.32); --check: rgba(220,70,60,.55); }
+body[data-theme=slate] { --light-sq: #dbe2e8; --dark-sq: #95a5b5; --selected: rgba(60,140,250,.55);  --last-move: rgba(60,140,250,.45); --check: rgba(220,70,60,.55); }
 
 .board-row { display: flex; gap: 6px; }
 .board-box { position: relative; flex: 1; min-width: 0; aspect-ratio: 1; }
 #board { position: absolute; inset: 0; width: 100%; height: 100%; }
-cg-container { border-radius: 4px; }
+cg-container { border-radius: 0; }
 cg-board {
-  touch-action: none; -webkit-touch-callout: none; border-radius: 4px;
+  touch-action: none; -webkit-touch-callout: none; border-radius: 0;
   background: conic-gradient(var(--dark-sq) 0 25%, var(--light-sq) 0 50%, var(--dark-sq) 0 75%, var(--light-sq) 0) 0 0 / 25% 25%;
 }
 cg-board square.last-move { background: var(--last-move); }
 cg-board square.selected { background: var(--selected); }
-cg-board square.check { background: radial-gradient(circle, rgba(235,50,40,.95) 0, rgba(225,60,45,.65) 40%, rgba(220,70,60,0) 72%); }
+cg-board square.check { background: var(--check); }
 cg-board square.mark { background: rgba(79,146,228,.55); box-shadow: inset 0 0 0 3px rgba(79,146,228,.95); }
-/* Legal moves: a dot on empty squares, a ring around captures. */
-cg-board square.move-dest { background: radial-gradient(circle, rgba(0,0,0,.2) 0 17%, transparent 18%); }
-cg-board square.oc.move-dest { background: radial-gradient(circle closest-side, transparent 0 83%, rgba(0,0,0,.2) 84% 99%, transparent 100%); }
+/* Legal moves, as in the original board: a 28% dot on empty squares, a ring around captures.
+   Dots are dark on light squares and light on dark ones (data-sh is set in board.js). */
+cg-board square.move-dest { --dot: rgba(50,50,50,.4); --ring: rgba(50,50,50,.5); }
+cg-board square[data-sh=d].move-dest { --dot: rgba(200,200,200,.35); --ring: rgba(200,200,200,.4); }
+cg-board square.move-dest::before { content: ""; position: absolute; inset: 36%; border-radius: 50%; background: var(--dot); pointer-events: none; }
+cg-board square.oc.move-dest::before { inset: 4%; background: transparent; border: 4px solid var(--ring); }
 cg-board square.premove-dest { background: radial-gradient(circle, rgba(30,80,150,.45) 0 17%, transparent 18%); }
 cg-board square.oc.premove-dest { background: radial-gradient(circle closest-side, transparent 0 83%, rgba(30,80,150,.45) 84% 99%, transparent 100%); }
 cg-board square.current-premove { background: rgba(30,80,150,.5); }
-cg-board square.move-dest:hover, cg-board square.premove-dest:hover, cg-board square.move-dest.hover { box-shadow: inset 0 0 0 4px rgba(255,255,255,.75); }
-.cg-wrap piece.ghost { opacity: .35; }
+cg-board square.move-dest:hover, cg-board square.premove-dest:hover, cg-board square.move-dest.hover { box-shadow: inset 0 0 0 4px rgba(255,255,255,.6); }
+.cg-wrap piece { background-size: 88% 88%; background-position: center; background-repeat: no-repeat; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+.cg-wrap piece.ghost { opacity: .35; filter: none; }
+.cg-wrap piece.dragging { filter: drop-shadow(0 6px 14px rgba(0,0,0,.55)); }
 piece.fading { opacity: .5; }
 /* Touch: enlarge the held piece and lift it so it is visible above the finger. */
 @media (pointer: coarse) {
   cg-board piece.dragging { width: 22%; height: 22%; margin: -8% 0 0 -4.75%; }
 }
 
-/* Coordinates inside the squares. */
-.cg-wrap coords { z-index: 1; opacity: 1; font: 700 clamp(9px, 1.5vmin, 13px)/1 var(--sans); }
+/* Coordinates as in the original: ranks inside the left squares, files in a row below the board. */
+.board-row { margin-bottom: 22px; }
+.cg-wrap coords { z-index: 1; opacity: 1; font: 600 11px/1 var(--mono); }
 .cg-wrap coords.ranks { left: 0; top: 0; width: 12px; height: 100%; flex-direction: column-reverse; }
 .cg-wrap coords.ranks.black { flex-direction: column; }
-.cg-wrap coords.ranks coord { transform: none; padding: 3px 0 0 3px; flex: 1 1 0; }
-.cg-wrap coords.files { left: 0; bottom: 0; width: 100%; height: 14px; text-transform: lowercase; }
-.cg-wrap coords.files coord { flex: 1 1 0; text-align: right; padding-right: 3px; }
-/* Text takes the colour of the opposite square. */
-.cg-wrap coords.ranks:not(.black) coord:nth-child(odd), .cg-wrap coords.files:not(.black) coord:nth-child(odd) { color: #eef2f8; text-shadow: 0 0 2px rgba(30,45,70,.6); }
-.cg-wrap coords.ranks:not(.black) coord:nth-child(even), .cg-wrap coords.files:not(.black) coord:nth-child(even) { color: #4d6288; }
-.cg-wrap coords.ranks.black coord:nth-child(even), .cg-wrap coords.files.black coord:nth-child(even) { color: #eef2f8; text-shadow: 0 0 2px rgba(30,45,70,.6); }
-.cg-wrap coords.ranks.black coord:nth-child(odd), .cg-wrap coords.files.black coord:nth-child(odd) { color: #4d6288; }
+.cg-wrap coords.ranks coord { transform: none; padding: 3px 0 0 5px; flex: 1 1 0; }
+.cg-wrap coords.files { left: 0; bottom: -22px; width: 100%; height: 16px; text-transform: lowercase; font-size: 12px; letter-spacing: .05em; }
+.cg-wrap coords.files coord { flex: 1 1 0; text-align: center; color: #555; }
+/* Rank text: #555 on light squares, #d0d0d0 on dark ones. */
+.cg-wrap coords.ranks:not(.black) coord:nth-child(odd), .cg-wrap coords.ranks.black coord:nth-child(even) { color: #d0d0d0; }
+.cg-wrap coords.ranks:not(.black) coord:nth-child(even), .cg-wrap coords.ranks.black coord:nth-child(odd) { color: #555; }
 
 /* Blindfold */
 cg-board piece.veiled { opacity: 0 !important; }

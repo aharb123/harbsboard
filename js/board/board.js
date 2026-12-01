@@ -41,7 +41,7 @@ export class BoardView {
       },
     });
     // Chessground moves piece elements by style, so re-apply blindfold hiding then.
-    new MutationObserver(() => this._applyVeil())
+    new MutationObserver(() => { this._shadeSquares(); this._applyVeil(); })
       .observe(element, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });
     // Editor placement tools take the touch before Chessground sees it.
     for (const type of ['touchstart', 'mousedown']) {
@@ -143,6 +143,16 @@ export class BoardView {
 
   /** hidden: (square, {color, role}) => boolean, or null to show everything. */
   setVeil(hidden) { this.veil = hidden; this._applyVeil(); }
+
+  /** Tag square elements light/dark so the move dots can be tinted like the original board. */
+  _shadeSquares() {
+    for (const node of this.element.querySelectorAll('cg-board square')) {
+      const key = node.cgKey;
+      if (!key) continue;
+      const shade = (key.charCodeAt(0) - 97 + Number(key[1])) % 2 === 0 ? 'l' : 'd';
+      if (node.dataset.sh !== shade) node.dataset.sh = shade;
+    }
+  }
 
   _applyVeil() {
     for (const node of this.element.querySelectorAll('cg-board piece')) {

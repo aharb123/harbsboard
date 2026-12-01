@@ -36,6 +36,16 @@ async function main() {
   await app.restoreSession();
 
   if ('serviceWorker' in navigator && window.isSecureContext && !globalThis.HARB_DATA) {
+    // A new worker installs while the old one still serves this page, so without this the
+    // first load after an update shows the previous version (the session is saved on pagehide).
+    if (navigator.serviceWorker.controller) {
+      let reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloading) return;
+        reloading = true;
+        location.reload();
+      });
+    }
     navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)
       .then(() => { $('offline').textContent = 'Saved for offline use on this device.'; })
       .catch(() => { $('offline').textContent = 'Offline copy unavailable; keep the local server running.'; });

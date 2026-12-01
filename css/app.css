@@ -30,8 +30,8 @@ header span { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase;
 .side { width: var(--board); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
 @media (min-width: 900px) {
-  .layout { --board: clamp(360px, min(100vw - 470px, 100dvh - 292px), 820px); flex-direction: row; justify-content: center; align-items: flex-start; gap: 22px; }
-  .side { width: clamp(340px, 30vw, 440px); height: calc(var(--board) + 172px); }
+  .layout { --board: clamp(360px, min(100vw - 470px, 100dvh - 314px), 820px); flex-direction: row; justify-content: center; align-items: flex-start; gap: 22px; }
+  .side { width: clamp(340px, 30vw, 440px); height: calc(var(--board) + 194px); }
   .panel { flex: 1; min-height: 0; overflow-y: auto; }
   .context { max-height: 62%; overflow-y: auto; flex: none; }
   body.editing .context { max-height: 100%; }
@@ -49,7 +49,7 @@ body.editing .controls { grid-template-columns: 1fr; }
 /* Stacked layouts: a tall enough panel lets a tab bring it up under the navigation. */
 @media (max-width: 899px) and (orientation: portrait) {
   .panel { min-height: calc(100dvh - 76px - var(--safe-top)); }
-  body.editing .layout { --board: min(100vw - 16px, 100dvh - 345px, 640px); }
+  body.editing .layout { --board: min(100vw - 16px, 100dvh - 367px, 640px); }
   body.editing .side { width: min(100vw - 16px, 640px); }
 }
 
@@ -219,7 +219,7 @@ input[type=text], input[type=search], input[type=number] { min-width: 0; min-hei
   .controls .btn { min-height: 40px; font-size: 11px; }
   .tabs { margin: 2px auto 4px; }
   .tabs button { min-height: 34px; }
-  .layout { --board: calc(100dvh - 118px); flex-direction: row; justify-content: center; align-items: flex-start; gap: 12px; padding-bottom: 0; }
+  .layout { --board: calc(100dvh - 140px); flex-direction: row; justify-content: center; align-items: flex-start; gap: 12px; padding-bottom: 0; }
   .side { width: min(480px, 100vw - var(--board) - 44px); height: calc(100dvh - 50px); overflow-y: auto; }
   .panel { flex: none; overflow: visible; }
   .context { max-height: none; }
