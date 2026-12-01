@@ -1,0 +1,25 @@
+Harb's Board bundles the following third-party work. All files are local copies.
+
+Chessground 10.5.0 (@lichess-org/chessground), GPL-3.0-or-later
+  https://github.com/lichess-org/chessground        licence: vendor/chessground/LICENSE
+
+chess.js 1.4.0, BSD-2-Clause, (c) Jeff Hlywa
+  https://github.com/jhlywa/chess.js                licence: vendor/chess.js/LICENSE
+
+Stockfish.js 19.0.1 (lite, single-threaded), GPL-3.0, Nathan Rugg and the Stockfish authors
+  https://github.com/nmrugg/stockfish.js            licence: vendor/stockfish/Copying.txt
+
+"staunty" piece set (shown as "Modern") by sadsnake1, CC BY-NC-SA 4.0: non-commercial use only
+  https://creativecommons.org/licenses/by-nc-sa/4.0/
+  Source: https://github.com/lichess-org/lila/tree/master/public/piece/staunty
+
+"cburnett" piece set (shown as "Classic") by Colin M.L. Burnett, GPL-2.0-or-later
+  https://www.gnu.org/licenses/gpl-2.0.txt
+  Source: https://github.com/lichess-org/lila/tree/master/public/piece/cburnett
+
+The Lichess licence table for both sets is copied in pieces/LICHESS-COPYING.md.
+
+This is a personal, unpublished application. If it is ever shared, the GPL and the
+non-commercial piece licence apply to what is distributed.
+
+Chess.com's "Neo" pieces are proprietary and are not included.

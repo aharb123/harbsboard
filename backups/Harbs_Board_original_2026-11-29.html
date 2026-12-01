@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Harb's Board</title>
+<style>
+  :root {
+    --bg:#0a0a0a;--bg-2:#141414;--panel:#181818;--panel-2:#222222;--border:#2a2a2a;
+    --light-sq:#f0f0f0;--dark-sq:#8fa3c7;--selected:rgba(255,215,60,0.55);
+    --last-move:rgba(255,215,60,0.32);--check:rgba(220,70,60,0.55);
+    --gold:#4F92E4;--gold-soft:#3a7bc8;--text:#e8e8e8;--text-2:#aaaaaa;--text-3:#555555;
+    --mono:'Courier New',Courier,monospace;--sans:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden;overflow-anchor:none;}
+  body{background:radial-gradient(1200px 600px at 20% -10%,rgba(200,164,96,0.06),transparent 60%),radial-gradient(900px 500px at 100% 110%,rgba(122,92,63,0.08),transparent 60%),var(--bg);min-height:100vh;padding:18px 14px 60px;}
+  .container{max-width:1400px;margin:0 auto;position:relative;z-index:1;}
+
+  header{text-align:center;margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid var(--border);}
+  header .eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:0.28em;text-transform:uppercase;color:var(--gold-soft);margin-bottom:8px;}
+  header h1{font-family:var(--sans);font-weight:700;font-size:clamp(28px,5vw,44px);margin:0;line-height:1.1;color:var(--text);letter-spacing:-0.02em;}
+  header h1 em{color:var(--gold);font-style:normal;}
+  header .sub{margin-top:6px;font-size:13px;color:var(--text-2);}
+
+  .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;}
+  @media(min-width:900px){.grid{grid-template-columns:270px minmax(0,1fr) 360px;align-items:start;}}
+
+  /* Board */
+  .board-wrap{position:relative;width:100%;max-width:640px;margin:0 auto;}
+  .turn-indicator{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;min-height:18px;font-family:var(--mono);font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:var(--text-2);}
+  .turn-indicator .who{color:var(--gold);}
+  .status.check{color:#d97565;}.status.mate{color:#e25e4d;font-weight:700;}.status.draw{color:var(--text-2);}
+  .board-frame{position:relative;}
+  .arrow-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:10;}
+  .board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1/1;width:100%;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;}
+  .square{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color 120ms ease;}
+  .square.light{background:var(--light-sq);}.square.dark{background:var(--dark-sq);}
+  .square.selected::after{content:"";position:absolute;inset:0;background:var(--selected);pointer-events:none;}
+  .square.last-move::before{content:"";position:absolute;inset:0;background:var(--last-move);pointer-events:none;}
+  .square.in-check::before{content:"";position:absolute;inset:0;background:var(--check);pointer-events:none;}
+  .legal-move{position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(50,50,50,0.4);pointer-events:none;z-index:1;}
+  .square.dark .legal-move{background:rgba(200,200,200,0.35);}
+  .legal-capture{position:absolute;inset:4%;border-radius:50%;border:4px solid rgba(50,50,50,0.5);background:transparent;pointer-events:none;z-index:1;}
+  .square.dark .legal-capture{border-color:rgba(200,200,200,0.4);}
+  .piece{width:88%;height:88%;position:relative;z-index:2;pointer-events:none;user-select:none;-webkit-user-drag:none;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.35));}
+  .drag-ghost{position:fixed;pointer-events:none;z-index:300;width:70px;height:70px;display:flex;align-items:center;justify-content:center;}
+  .drag-ghost img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,0.55));}
+  .piece-text{font-size:clamp(34px,8vw,64px);line-height:1;position:relative;z-index:2;pointer-events:none;font-family:'Segoe UI Symbol','Arial Unicode MS',system-ui,sans-serif;}
+  .piece-text.w{color:#fff;text-shadow:-1.5px -1.5px 0 #1a1a1a,1.5px -1.5px 0 #1a1a1a,-1.5px 1.5px 0 #1a1a1a,1.5px 1.5px 0 #1a1a1a;}
+  .piece-text.b{color:#1a1a1a;text-shadow:-1px -1px 0 rgba(255,255,255,0.15),1px 1px 0 rgba(255,255,255,0.15);}
+  .coord{position:absolute;font-family:var(--mono);font-size:11px;font-weight:600;pointer-events:none;z-index:1;}
+  .coord.rank{top:3px;left:5px;}
+  .square.dark .coord{color:#d0d0d0;}.square.light .coord{color:#555;}
+  .files-row{display:grid;grid-template-columns:repeat(8,1fr);margin-top:6px;}
+  .files-row span{text-align:center;font-family:var(--mono);font-size:12px;font-weight:600;color:#555;}
+
+  /* Buttons */
+  .controls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px;}
+  @media(min-width:480px){.controls{grid-template-columns:repeat(7,1fr);}}
+  .btn{appearance:none;border:1px solid var(--border);background:var(--panel);color:var(--text);padding:10px 8px;font-family:var(--sans);font-size:12px;font-weight:600;letter-spacing:0.04em;border-radius:3px;cursor:pointer;transition:all 140ms ease;text-transform:uppercase;}
+  .btn:hover{background:var(--panel-2);border-color:var(--gold-soft);color:var(--gold);}
+  .btn:active{transform:translateY(1px);}
+  .btn.icon{font-size:16px;padding:9px 4px;}
+  .btn.gold{border-color:var(--gold-soft);color:var(--gold);}
+  .btn.gold:hover{background:rgba(79,146,228,0.1);}
+  .btn:disabled{opacity:0.35;cursor:not-allowed;}
+  .btn:disabled:hover{background:var(--panel);border-color:var(--border);color:var(--text);}
+
+  /* Panels */
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:4px;overflow:hidden;}
+  .panel+.panel{margin-top:16px;}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--border);}
+  .panel-head h2{font-family:var(--sans);font-weight:700;font-size:14px;margin:0;color:var(--text);letter-spacing:0.06em;text-transform:uppercase;}
+  .panel-head .meta{font-family:var(--mono);font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-3);}
+
+  /* Move list */
+  .moves{max-height:300px;min-height:120px;overflow-y:auto;overscroll-behavior:contain;padding:8px 8px 12px;font-family:var(--mono);font-size:13px;line-height:1.7;}
+  .moves::-webkit-scrollbar{width:6px;}.moves::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+  .move-row{display:grid;grid-template-columns:36px 1fr 1fr;gap:4px;align-items:center;}
+  .move-row .num{color:var(--text-3);font-size:11px;text-align:right;padding-right:4px;}
+  .move{padding:3px 8px;border-radius:2px;cursor:pointer;color:var(--text);transition:all 100ms ease;}
+  .move:hover{background:var(--panel-2);color:var(--gold);}
+  .move.current{background:rgba(79,146,228,0.18);color:var(--gold);font-weight:700;}
+  .move.start{color:var(--text-3);font-size:12px;cursor:pointer;padding:3px 8px 6px;margin-bottom:2px;border-bottom:1px dashed var(--border);}
+  .move.start.current{color:var(--gold);}
+  .moves-empty{color:var(--text-3);text-align:center;padding:28px 12px;font-size:13px;}
+
+  /* PGN */
+  .pgn-body{padding:12px 14px 14px;}
+  textarea.pgn{width:100%;min-height:120px;background:var(--bg-2);border:1px solid var(--border);border-radius:2px;color:var(--text);font-family:var(--mono);font-size:12px;line-height:1.6;padding:10px 12px;resize:vertical;outline:none;transition:border-color 140ms ease;}
+  textarea.pgn:focus{border-color:var(--gold-soft);}
+  textarea.pgn::placeholder{color:var(--text-3);}
+  .pgn-actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;}
+  .pgn-actions .btn{flex:1;min-width:70px;}
+
+  /* Practice */
+  .practice-body{padding:14px;}
+  .practice-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;}
+  .practice-row:last-child{margin-bottom:0;}
+  .practice-row .lbl{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-2);flex-shrink:0;}
+  .seg{display:flex;gap:3px;background:var(--bg-2);padding:3px;border-radius:3px;border:1px solid var(--border);}
+  .seg-btn{appearance:none;border:none;background:transparent;color:var(--text-2);padding:5px 8px;font-family:var(--sans);font-size:11px;font-weight:600;border-radius:2px;cursor:pointer;text-transform:uppercase;transition:all 120ms ease;}
+  .seg-btn:hover{color:var(--text);}
+  .seg-btn.active{background:var(--gold);color:#fff;}
+  .toggle{appearance:none;border:1px solid var(--border);background:var(--bg-2);color:var(--text-2);padding:6px 16px;font-family:var(--sans);font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;border-radius:2px;cursor:pointer;transition:all 140ms ease;}
+  .toggle.on{background:var(--gold);color:#fff;border-color:var(--gold);}
+  .thinking{font-family:var(--sans);font-size:12px;color:var(--gold);text-align:center;padding:8px;margin-top:8px;border-top:1px dashed var(--border);opacity:0;transition:opacity 200ms ease;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;}
+  .thinking.show{opacity:1;}
+  .thinking::after{content:" ···";animation:blink 1.2s infinite;}
+  @keyframes blink{0%,60%{opacity:1}70%,100%{opacity:0.3}}
+
+  .toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--panel-2);border:1px solid var(--gold-soft);color:var(--gold);padding:10px 18px;border-radius:3px;font-family:var(--mono);font-size:12px;letter-spacing:0.06em;text-transform:uppercase;opacity:0;pointer-events:none;transition:all 200ms ease;z-index:100;box-shadow:0 10px 30px -10px rgba(0,0,0,0.6);}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .toast.error{border-color:#c75545;color:#e08577;}
+
+  .fen-row{margin-top:14px;padding:9px 12px;background:var(--panel);border:1px solid var(--border);border-radius:2px;font-family:var(--mono);font-size:11px;color:var(--text-2);word-break:break-all;line-height:1.5;display:flex;gap:10px;align-items:flex-start;}
+  .fen-row .label{color:var(--gold-soft);flex-shrink:0;letter-spacing:0.1em;font-weight:700;}
+  .fen-row .copy{cursor:pointer;color:var(--text-3);flex-shrink:0;padding:0 4px;transition:color 120ms ease;}
+  .fen-row .copy:hover{color:var(--gold);}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(10,8,5,0.7);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:200;}
+  .modal-bg.show{display:flex;}
+  .promo-card{background:var(--panel);border:1px solid var(--gold-soft);border-radius:4px;padding:18px 22px;text-align:center;}
+  .promo-card h3{margin:0 0 12px;font-family:var(--sans);font-weight:700;font-size:16px;color:var(--gold);letter-spacing:0.08em;text-transform:uppercase;}
+  .promo-pieces{display:flex;gap:8px;}
+  .promo-piece{width:64px;height:64px;border:1px solid var(--border);background:var(--bg-2);display:flex;align-items:center;justify-content:center;font-size:44px;cursor:pointer;border-radius:2px;transition:all 140ms ease;}
+  .promo-piece:hover{border-color:var(--gold);background:var(--panel-2);transform:translateY(-2px);}
+
+  footer{text-align:center;margin-top:36px;color:var(--text-3);font-size:12px;}
+
+  .captured-strip{display:flex;align-items:center;justify-content:space-between;padding:6px 4px;min-height:32px;gap:8px;}
+  .captured-pieces{display:flex;flex-wrap:wrap;gap:1px;align-items:center;flex:1;}
+  .captured-piece{font-family:'Segoe UI Symbol','Arial Unicode MS',system-ui,sans-serif;font-size:18px;line-height:1;opacity:0.85;}
+  .captured-piece.w{color:#f0f0f0;text-shadow:0 0 1px #222,1px 1px 0 #222;}
+  .captured-piece.b{color:#1a1a1a;filter:drop-shadow(0 0 1px rgba(200,200,200,0.5));}
+  .capture-adv{font-family:var(--mono);font-size:11px;font-weight:700;color:var(--gold);min-width:28px;text-align:right;}
+  .player-label{font-family:var(--sans);font-size:10px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-3);min-width:42px;}
+
+  /* Generate */
+  .generate-body{padding:14px;}
+  .generate-desc{font-size:12px;color:var(--text-3);margin:0 0 14px;text-align:center;}
+  .generate-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .gen-btn{appearance:none;border:1px solid var(--border);background:var(--bg-2);color:var(--text);padding:12px 6px;border-radius:3px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all 140ms ease;}
+  .gen-btn:hover{border-color:var(--gold-soft);background:var(--panel-2);transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,0.3);}
+  .gen-btn:active{transform:translateY(0);}
+  .gen-icon{font-size:22px;line-height:1;}
+  .gen-label{font-family:var(--sans);font-size:10px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--gold);}
+  .gen-sub{font-family:var(--mono);font-size:9px;color:var(--text-3);}
+
+  /* Puzzles */
+  .puzzle-filter{display:flex;gap:4px;padding:8px 12px;border-bottom:1px solid var(--border);flex-wrap:wrap;}
+  .puz-tab{appearance:none;border:1px solid var(--border);background:transparent;color:var(--text-3);padding:5px 10px;font-family:var(--sans);font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;border-radius:2px;cursor:pointer;transition:all 120ms ease;}
+  .puz-tab:hover{color:var(--text);border-color:var(--text-3);}
+  .puz-tab.active{background:var(--gold);color:#fff;border-color:var(--gold);}
+  .puzzle-card{padding:14px;border-bottom:1px solid var(--border);}
+  .puzzle-meta-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}
+  .puzzle-type{font-family:var(--mono);font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:var(--gold-soft);}
+  .puzzle-difficulty{font-size:13px;color:var(--gold);letter-spacing:2px;}
+  .puzzle-title{font-family:var(--sans);font-weight:700;font-size:15px;color:var(--text);margin-bottom:4px;}
+  .puzzle-desc{font-size:13px;color:var(--text-2);line-height:1.4;}
+  .puzzle-feedback{margin:8px 14px 0;padding:8px 12px;border-radius:2px;font-family:var(--sans);font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;display:none;align-items:center;gap:8px;}
+  .puzzle-feedback.show{display:flex;}
+  .puzzle-feedback.correct{background:rgba(60,180,100,0.12);border:1px solid #3cb464;color:#3cb464;}
+  .puzzle-feedback.wrong{background:rgba(200,60,60,0.12);border:1px solid #c85050;color:#c85050;}
+  .puzzle-feedback.info{background:rgba(79,146,228,0.12);border:1px solid var(--gold-soft);color:var(--gold);}
+  .puzzle-progress{padding:8px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);}
+  .puz-prog-bar{flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden;}
+  .puz-prog-fill{height:100%;background:var(--gold);transition:width 300ms ease;border-radius:2px;}
+  .puz-prog-text{font-family:var(--mono);font-size:10px;color:var(--text-3);letter-spacing:0.1em;white-space:nowrap;}
+  .puzzle-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 12px 12px;}
+  .puzzle-actions .btn{font-size:11px;padding:9px 6px;}
+  .puzzle-actions .btn.span2{grid-column:span 2;}
+  .puzzle-list{max-height:260px;overflow-y:auto;padding:4px 8px 8px;}
+  .puzzle-list::-webkit-scrollbar{width:6px;}.puzzle-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+  .puz-item{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:2px;cursor:pointer;transition:background 100ms ease;border-bottom:1px solid transparent;}
+  .puz-item:hover{background:var(--panel-2);}
+  .puz-item.active{background:rgba(79,146,228,0.1);border-color:var(--border);}
+  .puz-item.solved .puz-item-num{color:#3cb464;}
+  .puz-item-num{font-family:var(--mono);font-size:10px;color:var(--text-3);width:22px;text-align:right;flex-shrink:0;}
+  .puz-item-info{flex:1;min-width:0;}
+  .puz-item-title{font-family:var(--sans);font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .puz-item-meta{font-family:var(--mono);font-size:9px;letter-spacing:0.1em;color:var(--text-3);text-transform:uppercase;margin-top:1px;}
+  .puz-item-stars{font-size:11px;flex-shrink:0;}
+
+  /* ── OPENINGS PANEL ── */
+  .openings-panel{background:var(--panel);border:1px solid var(--border);border-radius:4px;overflow:hidden;}
+  .openings-panel .panel-head{padding:11px 14px;}
+  .op-color-tabs{display:flex;border-bottom:1px solid var(--border);}
+  .op-color-tab{flex:1;appearance:none;border:none;background:transparent;color:var(--text-3);padding:9px 4px;font-family:var(--sans);font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;cursor:pointer;transition:all 120ms ease;border-bottom:2px solid transparent;}
+  .op-color-tab:hover{color:var(--text);}
+  .op-color-tab.active{color:var(--gold);border-bottom-color:var(--gold);}
+  .op-list{max-height:320px;overflow-y:auto;padding:4px 0 8px;}
+  .op-list::-webkit-scrollbar{width:5px;}.op-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+  .op-item{padding:9px 14px;cursor:pointer;transition:background 100ms ease;border-left:2px solid transparent;}
+  .op-item:hover{background:var(--panel-2);border-left-color:var(--gold-soft);}
+  .op-item.active{background:rgba(79,146,228,0.08);border-left-color:var(--gold);}
+  .op-item-name{font-family:var(--sans);font-weight:700;font-size:13px;color:var(--text);}
+  .op-item-sub{font-family:var(--mono);font-size:9px;color:var(--text-3);margin-top:2px;}
+  .op-vars{display:none;padding:0 0 4px 14px;}
+  .op-vars.open{display:block;}
+  .op-var{padding:6px 10px;cursor:pointer;border-left:1px solid var(--border);transition:all 100ms ease;}
+  .op-var:hover{background:var(--panel-2);border-left-color:var(--gold);}
+  .op-var.active{background:rgba(79,146,228,0.08);border-left-color:var(--gold);}
+  .op-var-name{font-family:var(--sans);font-size:11px;font-weight:600;color:#ffffff;}
+  .op-var-moves{font-family:var(--mono);font-size:9px;color:var(--text-3);margin-top:1px;}
+
+  /* Quiz selector */
+  .quiz-selector{padding:10px 12px;border-top:1px solid var(--border);}
+  .quiz-selector label{display:block;font-family:var(--sans);font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-3);margin-bottom:6px;}
+  .quiz-select-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+  select.op-select{flex:1;min-width:0;appearance:none;background:var(--bg-2);border:1px solid var(--border);color:var(--text);padding:7px 10px;font-family:var(--sans);font-size:11px;font-weight:600;border-radius:3px;cursor:pointer;outline:none;transition:border-color 140ms ease;}
+  select.op-select:focus{border-color:var(--gold-soft);}
+  select.op-select option{background:var(--bg-2);color:var(--text);}
+
+  /* Study / quiz bars */
+  .op-study-bar{display:none;background:var(--panel);border:1px solid var(--border);border-radius:3px;padding:10px 14px;margin-bottom:10px;}
+  .op-study-bar.show{display:block;}
+  .op-study-name{font-family:var(--sans);font-weight:700;font-size:14px;color:var(--gold);margin-bottom:3px;}
+  .op-study-hint{font-family:var(--mono);font-size:10px;color:var(--text-3);letter-spacing:0.08em;}
+
+  /* Move annotation box */
+  .op-annotation{display:none;background:var(--bg-2);border:1px solid var(--border);border-radius:3px;padding:10px 14px;margin-bottom:10px;}
+  .op-annotation.show{display:block;}
+  .op-ann-move{font-family:var(--mono);font-size:11px;color:var(--gold);font-weight:700;margin-bottom:4px;}
+  .op-ann-text{font-family:var(--sans);font-size:13px;color:var(--text-2);line-height:1.5;}
+
+  /* Quiz bar */
+  .quiz-active-bar{display:none;background:rgba(79,146,228,0.05);border:1px solid var(--gold-soft);border-radius:3px;padding:10px 14px;margin-bottom:10px;}
+  .quiz-active-bar.show{display:block;}
+  .quiz-bar-title{font-family:var(--sans);font-weight:700;font-size:14px;color:var(--gold);margin-bottom:3px;}
+  .quiz-bar-sub{font-family:var(--sans);font-size:12px;color:var(--text-2);margin-bottom:8px;}
+  .quiz-feedback{padding:8px 12px;border-radius:2px;font-family:var(--sans);font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;display:none;align-items:center;gap:8px;margin-bottom:8px;}
+  .quiz-feedback.show{display:flex;}
+  .quiz-feedback.correct{background:rgba(60,180,100,0.12);border:1px solid #3cb464;color:#3cb464;}
+  .quiz-feedback.wrong{background:rgba(200,60,60,0.12);border:1px solid #c85050;color:#c85050;}
+  .quiz-feedback.info{background:rgba(79,146,228,0.12);border:1px solid var(--gold-soft);color:var(--gold);}
+  .quiz-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:4px;}
+  .quiz-actions .btn{font-size:10px;padding:8px 4px;}
+  .quiz-actions-2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;}
+  .quiz-actions-2 .btn{font-size:10px;padding:8px 4px;}
+  .op-quiz-btn{width:100%;margin-top:8px;padding:11px;font-size:11px;}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="eyebrow">— Analysis Board —</div>
+    <h1>Harb's <em>Board</em></h1>
+    <div class="sub">Free play · PGN study · Openings · No clock, no opponent</div>
+  </header>
+
+  <div class="grid">
+    <!-- LEFT: Openings -->
+    <div>
+      <div class="openings-panel">
+        <div class="panel-head"><h2>Openings</h2><span class="meta">Study & Quiz</span></div>
+        <div class="op-color-tabs">
+          <button class="op-color-tab active" id="opTabWhite">White</button>
+          <button class="op-color-tab" id="opTabBlack">Black</button>
+        </div>
+        <div class="op-list" id="opList"></div>
+        <div class="quiz-selector">
+          <label>Quiz on a specific opening</label>
+          <div class="quiz-select-row">
+            <select class="op-select" id="quizOpeningSelect"><option value="random">🎲 Random</option></select>
+          </div>
+          <button class="btn gold op-quiz-btn" id="btnStartQuiz">Start Quiz</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER: Board -->
+    <div>
+      <div class="op-study-bar" id="opStudyBar">
+        <div class="op-study-name" id="opStudyName"></div>
+        <div class="op-study-hint">Use ◀ ▶ to step through moves</div>
+      </div>
+      <div class="op-annotation" id="opAnnotation">
+        <div class="op-ann-move" id="opAnnMove"></div>
+        <div class="op-ann-text" id="opAnnText"></div>
+      </div>
+      <div class="quiz-active-bar" id="quizActiveBar">
+        <div class="quiz-bar-title" id="quizBarTitle"></div>
+        <div class="quiz-bar-sub" id="quizBarSub"></div>
+        <div class="quiz-feedback" id="quizFeedback"></div>
+        <div class="quiz-actions">
+          <button class="btn" id="btnQuizHint">Hint</button>
+          <button class="btn" id="btnQuizSolve">Solution</button>
+          <button class="btn gold" id="btnQuizExit">Exit Quiz</button>
+        </div>
+        <div class="quiz-actions-2">
+          <button class="btn" id="btnQuizRetry" style="display:none;">↺ Try Again</button>
+          <button class="btn gold" id="btnQuizNext" style="display:none;">Next →</button>
+        </div>
+      </div>
+
+      <div class="board-wrap">
+        <div class="turn-indicator">
+          <span>To move: <span class="who" id="turn">White</span></span>
+          <span class="status" id="status"></span>
+        </div>
+        <div class="captured-strip">
+          <span class="player-label">Black</span>
+          <div class="captured-pieces" id="blackCapturedPieces"></div>
+          <span class="capture-adv" id="blackAdv"></span>
+        </div>
+        <div class="board-frame">
+          <div class="board" id="board"></div>
+          <svg class="arrow-overlay" viewBox="0 0 80 80" preserveAspectRatio="none">
+            <defs><marker id="arrowhead" markerWidth="3.2" markerHeight="3.2" refX="2.6" refY="1.6" orient="auto" markerUnits="strokeWidth"><polygon points="0 0,3.2 1.6,0 3.2" fill="#3DCB5F"/></marker></defs>
+            <line id="hintArrow" x1="0" y1="0" x2="0" y2="0" stroke="#3DCB5F" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrowhead)" opacity="0"/>
+          </svg>
+        </div>
+        <div class="files-row" id="filesRow"></div>
+        <div class="captured-strip">
+          <span class="player-label">White</span>
+          <div class="captured-pieces" id="whiteCapturedPieces"></div>
+          <span class="capture-adv" id="whiteAdv"></span>
+        </div>
+        <div class="controls">
+          <button class="btn icon" id="btnFirst">⏮</button>
+          <button class="btn icon" id="btnPrev">◀</button>
+          <button class="btn icon" id="btnNext">▶</button>
+          <button class="btn icon" id="btnLast">⏭</button>
+          <button class="btn" id="btnFlip">Flip</button>
+          <button class="btn" id="btnUndo">Undo</button>
+          <button class="btn gold" id="btnReset">Reset</button>
+        </div>
+        <div class="fen-row">
+          <span class="label">FEN</span><span id="fen" style="flex:1;"></span>
+          <span class="copy" id="copyFen" title="Copy FEN">⧉</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div>
+      <div class="panel">
+        <div class="panel-head"><h2>Move List</h2><span class="meta" id="moveCount">0 plies</span></div>
+        <div class="moves" id="moves"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>PGN</h2><span class="meta">Paste · Load · Export</span></div>
+        <div class="pgn-body">
+          <textarea class="pgn" id="pgn" spellcheck="false" placeholder="Paste PGN here..."></textarea>
+          <div class="pgn-actions">
+            <button class="btn gold" id="btnLoadPgn">Load</button>
+            <button class="btn" id="btnExportPgn">Export</button>
+            <button class="btn" id="btnCopyPgn">Copy</button>
+            <button class="btn" id="btnClearPgn">Clear</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Practice</h2><span class="meta">Play vs engine</span></div>
+        <div class="practice-body">
+          <div class="practice-row"><span class="lbl">Engine</span><button class="toggle" id="engineToggle">Off</button></div>
+          <div class="practice-row"><span class="lbl">Hint Arrow</span><button class="toggle" id="hintToggle">Off</button></div>
+          <div class="practice-row"><span class="lbl">You play</span>
+            <div class="seg" id="colorSeg">
+              <button class="seg-btn active" data-color="w">White</button>
+              <button class="seg-btn" data-color="b">Black</button>
+            </div>
+          </div>
+          <div class="practice-row"><span class="lbl">Strength</span>
+            <div class="seg" id="depthSeg">
+              <button class="seg-btn" data-depth="1">Easy</button>
+              <button class="seg-btn active" data-depth="2">Med</button>
+              <button class="seg-btn" data-depth="3">Hard</button>
+              <button class="seg-btn" data-depth="4">Max</button>
+            </div>
+          </div>
+          <div class="thinking" id="thinking">Thinking</div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Generate</h2><span class="meta">Random positions</span></div>
+        <div class="generate-body">
+          <p class="generate-desc">Jump into a random game at a specific stage.</p>
+          <div class="generate-btns">
+            <button class="gen-btn" id="genOpening"><span class="gen-icon">♟</span><span class="gen-label">Opening</span><span class="gen-sub">Move 4</span></button>
+            <button class="gen-btn" id="genMiddle"><span class="gen-icon">⚔</span><span class="gen-label">Middle</span><span class="gen-sub">Move 10</span></button>
+            <button class="gen-btn" id="genEndgame"><span class="gen-icon">♔</span><span class="gen-label">Endgame</span><span class="gen-sub">Move 20</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Puzzles</h2><span class="meta" id="puzzleSolvedCount">0 solved</span></div>
+        <div class="puzzle-filter">
+          <button class="puz-tab active" data-puz-filter="all">All</button>
+          <button class="puz-tab" data-puz-filter="middlegame">Middlegame</button>
+          <button class="puz-tab" data-puz-filter="endgame">Endgame</button>
+        </div>
+        <div class="puzzle-progress">
+          <span class="puz-prog-text" id="puzzleProgText">0 / 0</span>
+          <div class="puz-prog-bar"><div class="puz-prog-fill" id="puzzleProgFill" style="width:0%"></div></div>
+        </div>
+        <div id="puzzleActiveCard" style="display:none">
+          <div class="puzzle-card">
+            <div class="puzzle-meta-row"><span class="puzzle-type" id="puzzleType"></span><span class="puzzle-difficulty" id="puzzleDiff"></span></div>
+            <div class="puzzle-title" id="puzzleTitle"></div>
+            <div class="puzzle-desc" id="puzzleDesc"></div>
+          </div>
+          <div class="puzzle-feedback" id="puzzleFeedback"></div>
+          <div class="puzzle-actions">
+            <button class="btn" id="btnPuzHint">Hint</button>
+            <button class="btn" id="btnPuzSolve">Solution</button>
+            <button class="btn" id="btnPuzNext">Next →</button>
+            <button class="btn gold span2" id="btnPuzExit">Exit Puzzle Mode</button>
+          </div>
+        </div>
+        <div class="puzzle-list" id="puzzleList"></div>
+      </div>
+    </div>
+  </div>
+  <footer>Drag or click pieces to move. Arrows / move list to navigate.</footer>
+</div>
+
+<div class="modal-bg" id="promoModal">
+  <div class="promo-card"><h3>Promote to</h3><div class="promo-pieces" id="promoPieces"></div></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>if(typeof Chess==='undefined'){document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.min.js"><\/scr'+'ipt>');}</script>
+<script>
+(function(){
+'use strict';
+if(typeof Chess==='undefined'){document.body.innerHTML='<div style="padding:40px;text-align:center;color:#c8a460;">Failed to load chess engine.</div>';return;}
+
+// ── OPENINGS DATA ─────────────────────────────────────────────────────────────
+// Each variation has move-by-move annotations: array of {san, note}
+// 'san' is the move in standard notation (used for display label),
+// 'note' is the explanation shown in the annotation box.
+var OPENINGS={
+  white:[
+    {name:"Ruy Lopez",variations:[
+      {name:"Main Line (Morphy)",moves:"1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3",
+       notes:[
+        {label:"1. e4",note:"Control the center immediately. Opens lines for the bishop and queen."},
+        {label:"1... e5",note:"Black mirrors, fighting for central space."},
+        {label:"2. Nf3",note:"Attack the e5 pawn and develop the knight toward the center."},
+        {label:"2... Nc6",note:"Black defends e5 with a natural developing move."},
+        {label:"3. Bb5",note:"The Ruy Lopez move. Pin the Nc6 that defends e5 — indirect pressure on the center."},
+        {label:"3... a6",note:"The Morphy Defense. Black challenges the bishop immediately."},
+        {label:"4. Ba4",note:"Retreat but keep the pin alive. Trading on c6 would give Black the bishop pair."},
+        {label:"4... Nf6",note:"Black counter-attacks e4 while developing."},
+        {label:"5. O-O",note:"Castle early. King safety first, and the rook activates on the e-file later."},
+        {label:"5... Be7",note:"Black prepares to castle."},
+        {label:"6. Re1",note:"Overprotect e4. The rook will be very active here supporting the pawn."},
+        {label:"6... b5",note:"Black kicks the bishop off a4."},
+        {label:"7. Bb3",note:"The bishop retreats to a safe diagonal, still eyeing f7."},
+        {label:"7... d6",note:"Black solidifies the center and prepares Be6 or Nd7."},
+        {label:"8. c3",note:"Prepare d4 — White wants to build a strong pawn center."},
+        {label:"8... O-O",note:"Black castles, completing basic development."},
+        {label:"9. h3",note:"Prevent Bg4 pinning the Nf3. A useful waiting move before the central break d4."}
+       ]},
+      {name:"Berlin Defense",moves:"1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf6 4. O-O Nxe4 5. d4 Nd6 6. Bxc6 dxc6 7. dxe5 Nf5 8. Qxd8+ Kxd8",
+       notes:[
+        {label:"1. e4",note:"Open game, seize the center."},
+        {label:"1... e5",note:"Black meets in kind."},
+        {label:"2. Nf3",note:"Attack e5 and develop."},
+        {label:"2... Nc6",note:"Defend e5 naturally."},
+        {label:"3. Bb5",note:"Ruy Lopez — pin the knight."},
+        {label:"3... Nf6",note:"The Berlin Defense. Black counter-attacks e4 immediately rather than defending."},
+        {label:"4. O-O",note:"Castle and prepare the coming complications safely."},
+        {label:"4... Nxe4",note:"Black takes the pawn. The Berlin endgame begins."},
+        {label:"5. d4",note:"Strike the center, open lines, regain the pawn."},
+        {label:"5... Nd6",note:"The knight retreats, simultaneously threatening the bishop on b5."},
+        {label:"6. Bxc6",note:"Trade off to double Black's pawns before recapturing."},
+        {label:"6... dxc6",note:"Black recaptures, accepting the structural weakness for the bishop pair."},
+        {label:"7. dxe5",note:"White wins back the material and gains a strong passed e-pawn."},
+        {label:"7... Nf5",note:"Best square for the knight, targeting the e3 square."},
+        {label:"8. Qxd8+",note:"Force the famous Berlin Endgame. White has the better structure; Black has activity."},
+        {label:"8... Kxd8",note:"Black must recapture with the king, losing castling rights. The endgame favors White long-term."}
+       ]},
+      {name:"Exchange Variation",moves:"1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6 dxc6 5. O-O f6 6. d4 exd4 7. Nxd4",
+       notes:[
+        {label:"1. e4",note:"Central control."},
+        {label:"1... e5",note:"Black answers."},
+        {label:"2. Nf3",note:"Develop and pressure e5."},
+        {label:"2... Nc6",note:"Protect e5."},
+        {label:"3. Bb5",note:"Ruy Lopez — the pin."},
+        {label:"3... a6",note:"Challenge the bishop."},
+        {label:"4. Bxc6",note:"The Exchange Variation. White gives up the bishop to double Black's pawns immediately."},
+        {label:"4... dxc6",note:"Black must recapture. The c6 pawn creates long-term weaknesses."},
+        {label:"5. O-O",note:"Castle quickly. White's plan is a kingside attack exploiting Black's weakened structure."},
+        {label:"5... f6",note:"Black shores up e5 and prepares Be6."},
+        {label:"6. d4",note:"Strike the center now. White aims to open the position and exploit the bishop pair."},
+        {label:"6... exd4",note:"Black releases the tension."},
+        {label:"7. Nxd4",note:"White regains and dominates the center with active pieces and a clear structural edge."}
+       ]},
+      {name:"Closed Variation",moves:"1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 O-O 8. c3 d6 9. h3 Na5 10. Bc2 c5 11. d4",
+       notes:[
+        {label:"1. e4",note:"Open the game."},
+        {label:"1... e5",note:"Symmetric response."},
+        {label:"2. Nf3",note:"Pressure e5."},
+        {label:"2... Nc6",note:"Protect e5."},
+        {label:"3. Bb5",note:"The pin — Ruy Lopez."},
+        {label:"3... a6",note:"Challenge the bishop."},
+        {label:"4. Ba4",note:"Maintain the pin."},
+        {label:"4... Nf6",note:"Counter-attack e4."},
+        {label:"5. O-O",note:"Safety and rook activation."},
+        {label:"5... Be7",note:"Prepare castling."},
+        {label:"6. Re1",note:"Bolster e4."},
+        {label:"6... b5",note:"Kick the bishop."},
+        {label:"7. Bb3",note:"Solid retreat on a strong diagonal."},
+        {label:"7... O-O",note:"Black castles."},
+        {label:"8. c3",note:"Prepare d4 — the Closed Ruy Lopez structure begins here."},
+        {label:"8... d6",note:"Solid center defense."},
+        {label:"9. h3",note:"Stop Bg4. Essential before pushing d4."},
+        {label:"9... Na5",note:"Black attacks the bishop and plans c5 to build a queenside bind."},
+        {label:"10. Bc2",note:"The bishop retreats to a safe square, keeping the diagonal open."},
+        {label:"10... c5",note:"Black challenges d4 and stakes queenside space."},
+        {label:"11. d4",note:"The central break. White finally executes the plan after careful preparation."}
+       ]}
+    ]},
+    {name:"Italian Game",variations:[
+      {name:"Giuoco Piano",moves:"1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ 7. Nc3",
+       notes:[
+        {label:"1. e4",note:"Control the center."},
+        {label:"1... e5",note:"Black mirrors."},
+        {label:"2. Nf3",note:"Develop and attack e5."},
+        {label:"2... Nc6",note:"Defend e5."},
+        {label:"3. Bc4",note:"The Italian — aim at f7, the weakest square in Black's position."},
+        {label:"3... Bc5",note:"Mirror move. Black also targets f2 and fights for the center."},
+        {label:"4. c3",note:"Prepare d4. White builds a strong pawn center step by step."},
+        {label:"4... Nf6",note:"Develop and pressure e4."},
+        {label:"5. d4",note:"The central break. White stakes full control of the center."},
+        {label:"5... exd4",note:"Black eliminates the center pawn."},
+        {label:"6. cxd4",note:"Recapture, opening the c-file and gaining a strong pawn center."},
+        {label:"6... Bb4+",note:"Black checks and disrupts White's development."},
+        {label:"7. Nc3",note:"Block the check with a developing move. White accepts a slight pin to keep the center strong."}
+       ]},
+      {name:"Evans Gambit",moves:"1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4 Bxb4 5. c3 Ba5 6. d4 exd4 7. O-O",
+       notes:[
+        {label:"1. e4",note:"Open game."},
+        {label:"1... e5",note:"Black answers."},
+        {label:"2. Nf3",note:"Attack e5."},
+        {label:"2... Nc6",note:"Defend e5."},
+        {label:"3. Bc4",note:"Italian setup — aim at f7."},
+        {label:"3... Bc5",note:"Black mirrors."},
+        {label:"4. b4",note:"The Evans Gambit! White sacrifices a pawn to gain time and open lines."},
+        {label:"4... Bxb4",note:"Black accepts the pawn."},
+        {label:"5. c3",note:"Gain a tempo attacking the bishop while preparing d4."},
+        {label:"5... Ba5",note:"Best retreat — the bishop stays on the a5-e1 diagonal."},
+        {label:"6. d4",note:"Strike the center immediately. White gets two center pawns and a huge attack for the pawn."},
+        {label:"6... exd4",note:"Black captures, opening lines further."},
+        {label:"7. O-O",note:"Castle and prepare to use the f1 rook in the coming attack. White has enormous compensation."}
+       ]},
+      {name:"Two Knights Defense",moves:"1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Na5 6. Bb5+ c6 7. dxc6 bxc6 8. Be2 h6 9. Nf3",
+       notes:[
+        {label:"1. e4",note:"Central control."},
+        {label:"1... e5",note:"Mirror."},
+        {label:"2. Nf3",note:"Develop."},
+        {label:"2... Nc6",note:"Develop."},
+        {label:"3. Bc4",note:"Italian — target f7."},
+        {label:"3... Nf6",note:"The Two Knights. Black counter-attacks e4 instead of mirroring with Bc5."},
+        {label:"4. Ng5",note:"Aggressive! White directly targets the f7 pawn, threatening Nxf7."},
+        {label:"4... d5",note:"Best response — counter in the center rather than defending f7 passively."},
+        {label:"5. exd5",note:"Capture and force Black to decide how to handle the knight."},
+        {label:"5... Na5",note:"Attack the bishop and drive it away, threatening Nxc4 next."},
+        {label:"6. Bb5+",note:"Check! Keep Black busy and gain a tempo."},
+        {label:"6... c6",note:"Block the check and attack the bishop."},
+        {label:"7. dxc6",note:"Capture and give Black a fragmented pawn structure in exchange."},
+        {label:"7... bxc6",note:"Black recaptures, opening the b-file for the rook."},
+        {label:"8. Be2",note:"Retreat safely. The bishop has done its job disrupting Black's structure."},
+        {label:"8... h6",note:"Kick the knight off g5."},
+        {label:"9. Nf3",note:"Retreat with tempo. White has a solid position and Black has structural issues to deal with."}
+       ]},
+      {name:"Hungarian Defense",moves:"1. e4 e5 2. Nf3 Nc6 3. Bc4 Be7 4. d4 d6 5. dxe5 dxe5 6. Qxd8+ Bxd8 7. Nc3",
+       notes:[
+        {label:"1. e4",note:"Open game."},
+        {label:"1... e5",note:"Black mirrors."},
+        {label:"2. Nf3",note:"Attack e5."},
+        {label:"2... Nc6",note:"Defend."},
+        {label:"3. Bc4",note:"Italian — target f7."},
+        {label:"3... Be7",note:"The Hungarian Defense — passive but solid. Black avoids the main lines."},
+        {label:"4. d4",note:"Strike the center since Black isn't fighting back aggressively."},
+        {label:"4... d6",note:"Solid defense of e5."},
+        {label:"5. dxe5",note:"Open the position and force exchanges."},
+        {label:"5... dxe5",note:"Black recaptures."},
+        {label:"6. Qxd8+",note:"Enter an endgame where White's better development gives an edge."},
+        {label:"6... Bxd8",note:"Black must recapture, losing castling rights."},
+        {label:"7. Nc3",note:"Develop with tempo. White has a clear structural and developmental advantage."}
+       ]}
+    ]},
+    {name:"Scotch Game",variations:[
+      {name:"Classical Scotch",moves:"1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Bc5 5. Be3 Qf6 6. c3 Nge7 7. Bc4",
+       notes:[
+        {label:"1. e4",note:"Open game, center control."},
+        {label:"1... e5",note:"Black mirrors."},
+        {label:"2. Nf3",note:"Develop and attack e5."},
+        {label:"2... Nc6",note:"Defend e5."},
+        {label:"3. d4",note:"The Scotch Game — immediately fight for the center instead of developing pieces first."},
+        {label:"3... exd4",note:"Black captures, releasing center tension."},
+        {label:"4. Nxd4",note:"Recapture and control the center with the knight."},
+        {label:"4... Bc5",note:"The Classical response — Black targets the d4 knight and develops actively."},
+        {label:"5. Be3",note:"Defend d4 and develop. The bishop also eyes the c5 bishop."},
+        {label:"5... Qf6",note:"Black attacks f2 and d4 simultaneously, creating pressure."},
+        {label:"6. c3",note:"Shore up d4 and prepare Bc4 or Nd2."},
+        {label:"6... Nge7",note:"Develop the knight to a useful square, planning Ng6 later."},
+        {label:"7. Bc4",note:"Develop and threaten Bb5 or Bxd5. White has active pieces and a strong center."}
+       ]},
+      {name:"Mieses Variation",moves:"1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Nf6 5. Nxc6 bxc6 6. e5 Qe7 7. Qe2 Nd5 8. c4 Ba6 9. Nd2",
+       notes:[
+        {label:"1. e4",note:"Central control."},
+        {label:"1... e5",note:"Mirror."},
+        {label:"2. Nf3",note:"Attack e5."},
+        {label:"2... Nc6",note:"Defend."},
+        {label:"3. d4",note:"Scotch — strike the center."},
+        {label:"3... exd4",note:"Capture."},
+        {label:"4. Nxd4",note:"Recapture."},
+        {label:"4... Nf6",note:"Develop and pressure e4."},
+        {label:"5. Nxc6",note:"Mieses Variation — trade the knight to double Black's pawns."},
+        {label:"5... bxc6",note:"Black recaptures, accepting doubled pawns but gaining the bishop pair."},
+        {label:"6. e5",note:"Drive the Nf6 back and seize kingside space immediately."},
+        {label:"6... Qe7",note:"Black defends the e5 pawn and prepares to challenge with d6."},
+        {label:"7. Qe2",note:"Defend e5 and prepare queenside development."},
+        {label:"7... Nd5",note:"Best square for the knight — centralized and safe."},
+        {label:"8. c4",note:"Attack the Nd5, gain space, and limit Black's options."},
+        {label:"8... Ba6",note:"Active bishop placement, pressure on c4 and e2."},
+        {label:"9. Nd2",note:"Develop and prepare Nb3 or Nf3, maintaining central control."}
+       ]},
+      {name:"Scotch Gambit",moves:"1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Bc4 Bc5 5. Ng5 Nh6 6. Nxf7 Nxf7 7. Bxf7+ Kxf7",
+       notes:[
+        {label:"1. e4",note:"Center."},
+        {label:"1... e5",note:"Mirror."},
+        {label:"2. Nf3",note:"Develop."},
+        {label:"2... Nc6",note:"Defend."},
+        {label:"3. d4",note:"Scotch opening."},
+        {label:"3... exd4",note:"Black captures."},
+        {label:"4. Bc4",note:"Scotch Gambit — develop aggressively instead of recapturing, targeting f7."},
+        {label:"4... Bc5",note:"Black develops symmetrically."},
+        {label:"5. Ng5",note:"Immediate threat on f7. White goes for a direct attack."},
+        {label:"5... Nh6",note:"Black defends f7 with the knight."},
+        {label:"6. Nxf7",note:"Sacrifice the knight on f7! White gets two pieces for the rook plus huge activity."},
+        {label:"6... Nxf7",note:"Black must take."},
+        {label:"7. Bxf7+",note:"Follow up with the bishop, forcing the king to move."},
+        {label:"7... Kxf7",note:"Black's king is exposed in the center. White has a raging attack coming."}
+       ]},
+      {name:"Steinitz Variation",moves:"1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Qh4 5. Nc3 Bb4 6. Be2 Nf6 7. O-O Bxc3 8. bxc3 Nxe4",
+       notes:[
+        {label:"1. e4",note:"Open game."},
+        {label:"1... e5",note:"Mirror."},
+        {label:"2. Nf3",note:"Develop."},
+        {label:"2... Nc6",note:"Defend."},
+        {label:"3. d4",note:"Scotch."},
+        {label:"3... exd4",note:"Capture."},
+        {label:"4. Nxd4",note:"Recapture."},
+        {label:"4... Qh4",note:"The Steinitz Variation — an early queen sortie attacking e4. Risky but tricky."},
+        {label:"5. Nc3",note:"Develop and defend e4 while threatening Nd5 chasing the queen."},
+        {label:"5... Bb4",note:"Pin the Nc3 and maintain pressure on e4."},
+        {label:"6. Be2",note:"Unpin and prepare castling. White develops quietly and safely."},
+        {label:"6... Nf6",note:"Black develops and renews the pressure on e4."},
+        {label:"7. O-O",note:"Castle — king safety first."},
+        {label:"7... Bxc3",note:"Black trades the bishop to double White's pawns."},
+        {label:"8. bxc3",note:"Recapture — White accepts the structure to keep the center."},
+        {label:"8... Nxe4",note:"Black finally wins the e4 pawn, but White has the bishop pair and long-term compensation."}
+       ]}
+    ]},
+    {name:"Vienna Game",variations:[
+      {name:"Vienna Gambit",moves:"1. e4 e5 2. Nc3 Nf6 3. f4 d5 4. fxe5 Nxe4 5. Nf3 Nc6 6. d4 Bg4 7. Be3",
+       notes:[
+        {label:"1. e4",note:"Control the center."},
+        {label:"1... e5",note:"Black mirrors."},
+        {label:"2. Nc3",note:"The Vienna Game — support e4 and prepare a broad center or f4 attack."},
+        {label:"2... Nf6",note:"Black develops and attacks e4."},
+        {label:"3. f4",note:"The Vienna Gambit — aggressive! White grabs space and prepares a kingside attack."},
+        {label:"3... d5",note:"Best counter — fight for the center immediately."},
+        {label:"4. fxe5",note:"Capture, maintaining the gambit structure."},
+        {label:"4... Nxe4",note:"Black snaps off e4 with a check threat looming."},
+        {label:"5. Nf3",note:"Develop and cover against Qh4+."},
+        {label:"5... Nc6",note:"Black develops and defends e4."},
+        {label:"6. d4",note:"Build the center. White has a massive pawn center for the sacrificed pawn."},
+        {label:"6... Bg4",note:"Pin the Nf3 and pressure the center."},
+        {label:"7. Be3",note:"Defend d4 and prepare to castle queenside for a double-edged game."}
+       ]},
+      {name:"Classical Variation",moves:"1. e4 e5 2. Nc3 Bc5 3. Bc4 Nf6 4. d3 Nc6 5. Nf3 d6 6. O-O O-O 7. Na4 Bb6",
+       notes:[
+        {label:"1. e4",note:"Open game."},
+        {label:"1... e5",note:"Mirror."},
+        {label:"2. Nc3",note:"Vienna — support e4."},
+        {label:"2... Bc5",note:"Black develops aggressively, targeting f2."},
+        {label:"3. Bc4",note:"Mirror — White also targets f7. This transposes to Italian-like territory."},
+        {label:"3... Nf6",note:"Develop and pressure e4."},
+        {label:"4. d3",note:"Classical approach — solid center, no early d4 gamble."},
+        {label:"4... Nc6",note:"Develop and reinforce e5."},
+        {label:"5. Nf3",note:"Complete the minor piece development."},
+        {label:"5... d6",note:"Solid defense of e5."},
+        {label:"6. O-O",note:"Castle early, king safety."},
+        {label:"6... O-O",note:"Black also castles."},
+        {label:"7. Na4",note:"Attack the Bc5 and plan c3 + d4 to build a center."},
+        {label:"7... Bb6",note:"The bishop retreats to a safer square. A typical maneuvering position follows."}
+       ]},
+      {name:"Frankenstein-Dracula",moves:"1. e4 e5 2. Nc3 Nf6 3. Bc4 Nxe4 4. Qh5 Nd6 5. Bb3 Nc6 6. Nb5 g6 7. Qf3 f5",
+       notes:[
+        {label:"1. e4",note:"Open game."},
+        {label:"1... e5",note:"Mirror."},
+        {label:"2. Nc3",note:"Vienna."},
+        {label:"2... Nf6",note:"Develop."},
+        {label:"3. Bc4",note:"Target f7."},
+        {label:"3... Nxe4",note:"Black grabs the pawn — the Frankenstein-Dracula Variation begins!"},
+        {label:"4. Qh5",note:"Immediate queen attack on f7 and e5. White sets a devious trap."},
+        {label:"4... Nd6",note:"Only move. The knight defends f7 and attacks Bc4."},
+        {label:"5. Bb3",note:"Retreat the bishop to safety while keeping the diagonal open."},
+        {label:"5... Nc6",note:"Develop with tempo, threatening Nd4 and other ideas."},
+        {label:"6. Nb5",note:"Attack c7 and threaten Nc7+, forking the king and rook."},
+        {label:"6... g6",note:"Drive back the queen and start building a defensive wall."},
+        {label:"7. Qf3",note:"Keep the queen active — dual pressure on c6 and f7."},
+        {label:"7... f5",note:"Black creates a powerful pawn chain. An extremely sharp position follows — both sides need precise play."}
+       ]},
+      {name:"Falkbeer Variation",moves:"1. e4 e5 2. Nc3 Nc6 3. f4 exf4 4. Nf3 g5 5. Bc4 g4 6. O-O gxf3 7. Qxf3",
+       notes:[
+        {label:"1. e4",note:"Open game."},
+        {label:"1... e5",note:"Mirror."},
+        {label:"2. Nc3",note:"Vienna."},
+        {label:"2... Nc6",note:"Develop."},
+        {label:"3. f4",note:"Aggressive — f4 gambit push."},
+        {label:"3... exf4",note:"Black accepts the gambit pawn."},
+        {label:"4. Nf3",note:"Develop and prepare a kingside attack."},
+        {label:"4... g5",note:"Black grabs more pawns and tries to hold them all — very risky."},
+        {label:"5. Bc4",note:"Target f7 while developing."},
+        {label:"5... g4",note:"Black pushes again, attacking the Nf3."},
+        {label:"6. O-O",note:"Castle into the chaos — White sacrifices the knight for a fierce attack."},
+        {label:"6... gxf3",note:"Black accepts the sacrifice."},
+        {label:"7. Qxf3",note:"Recapture with the queen — massive open lines, two pawns sacrificed, but White has a terrifying attack."}
+       ]}
+    ]},
+    {name:"Queen's Gambit",variations:[
+      {name:"QGA – Classical",moves:"1. d4 d5 2. c4 dxc4 3. Nf3 Nf6 4. e3 e6 5. Bxc4 c5 6. O-O a6 7. Qe2 b5 8. Bb3 Bb7",
+       notes:[
+        {label:"1. d4",note:"Control the center with a d-pawn — closed game."},
+        {label:"1... d5",note:"Black mirrors, fighting for the center."},
+        {label:"2. c4",note:"The Queen's Gambit — attack d5 and offer a pawn to gain the center."},
+        {label:"2... dxc4",note:"Queen's Gambit Accepted — Black takes the pawn."},
+        {label:"3. Nf3",note:"Develop and prepare e3 + Bxc4 to regain the pawn."},
+        {label:"3... Nf6",note:"Black develops and fights for e4."},
+        {label:"4. e3",note:"Prepare Bxc4 and open the diagonal for the bishop."},
+        {label:"4... e6",note:"Solid — Black supports d5 and prepares to develop the dark bishop."},
+        {label:"5. Bxc4",note:"Recapture the pawn, developing the bishop to an active square."},
+        {label:"5... c5",note:"Counter-strike in the center. Black fights for equality."},
+        {label:"6. O-O",note:"Castle — king safety before complications arise."},
+        {label:"6... a6",note:"Prevent Bb5+ and prepare queenside expansion."},
+        {label:"7. Qe2",note:"Prepare dxc5 or e4, keeping flexible."},
+        {label:"7... b5",note:"Black grabs queenside space, attacking the bishop."},
+        {label:"8. Bb3",note:"Safe retreat — the bishop remains active on the b3-f7 diagonal."},
+        {label:"8... Bb7",note:"Develop the bishop to the long diagonal. A rich middlegame follows."}
+       ]},
+      {name:"QGD – Exchange",moves:"1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. cxd5 exd5 5. Bg5 Be7 6. e3 O-O 7. Bd3 Nbd7 8. Qc2 Re8",
+       notes:[
+        {label:"1. d4",note:"Queen's Pawn opening."},
+        {label:"1... d5",note:"Black holds the center."},
+        {label:"2. c4",note:"Queen's Gambit."},
+        {label:"2... e6",note:"QGD — Black declines and solidifies the center."},
+        {label:"3. Nc3",note:"Develop and increase pressure on d5."},
+        {label:"3... Nf6",note:"Develop and control e4."},
+        {label:"4. cxd5",note:"The Exchange Variation — open the position symmetrically."},
+        {label:"4... exd5",note:"Black recaptures, creating an isolated d-pawn for both sides."},
+        {label:"5. Bg5",note:"Pin the Nf6 — long-term pressure on Black's position."},
+        {label:"5... Be7",note:"Break the pin and prepare castling."},
+        {label:"6. e3",note:"Solid development — open the diagonal for the dark-squared bishop."},
+        {label:"6... O-O",note:"Black castles."},
+        {label:"7. Bd3",note:"Develop and aim at h7 — long-term kingside pressure."},
+        {label:"7... Nbd7",note:"Develop the last minor piece."},
+        {label:"8. Qc2",note:"Prepare O-O and e4 — the minority attack on the queenside or kingside attack begins."},
+        {label:"8... Re8",note:"Black activates the rook on the semi-open file. A strategic battle lies ahead."}
+       ]},
+      {name:"Tarrasch Defense",moves:"1. d4 d5 2. c4 e6 3. Nc3 c5 4. cxd5 exd5 5. Nf3 Nc6 6. g3 Nf6 7. Bg2 Be7 8. O-O O-O",
+       notes:[
+        {label:"1. d4",note:"Queen's Pawn."},
+        {label:"1... d5",note:"Center."},
+        {label:"2. c4",note:"Queen's Gambit."},
+        {label:"2... e6",note:"Solid decline."},
+        {label:"3. Nc3",note:"Develop."},
+        {label:"3... c5",note:"Tarrasch Defense — Black immediately challenges d4, accepting an isolated d-pawn for activity."},
+        {label:"4. cxd5",note:"Accept the challenge and capture."},
+        {label:"4... exd5",note:"Black recaptures — the isolated queen pawn (IQP) arises."},
+        {label:"5. Nf3",note:"Develop."},
+        {label:"5... Nc6",note:"Develop."},
+        {label:"6. g3",note:"Fianchetto plan — White fights for control of d5 using the long diagonal."},
+        {label:"6... Nf6",note:"Develop."},
+        {label:"7. Bg2",note:"The fianchettoed bishop dominates the long diagonal."},
+        {label:"7... Be7",note:"Develop."},
+        {label:"8. O-O",note:"Castle. White's plan is to blockade d5 and exploit the isolated pawn long-term."},
+        {label:"8... O-O",note:"Castle. Black will play actively — the IQP gives piece activity as compensation."}
+       ]},
+      {name:"Slav Defense vs QG",moves:"1. d4 d5 2. c4 c6 3. Nc3 Nf6 4. Nf3 dxc4 5. a4 Bf5 6. e3 e6 7. Bxc4 Bb4",
+       notes:[
+        {label:"1. d4",note:"Queen's Pawn."},
+        {label:"1... d5",note:"Hold the center."},
+        {label:"2. c4",note:"Queen's Gambit."},
+        {label:"2... c6",note:"Slav Defense — support d5 with a pawn, no weakened diagonal."},
+        {label:"3. Nc3",note:"Develop and pressure d5."},
+        {label:"3... Nf6",note:"Develop."},
+        {label:"4. Nf3",note:"Develop."},
+        {label:"4... dxc4",note:"Black accepts the gambit pawn — the main Slav Gambit line."},
+        {label:"5. a4",note:"Prevent b5 from Black defending the c4 pawn."},
+        {label:"5... Bf5",note:"Black develops the light-squared bishop before closing it in — the key Slav idea."},
+        {label:"6. e3",note:"Open the diagonal for the bishop to recapture on c4."},
+        {label:"6... e6",note:"Solid — Black completes the defensive structure."},
+        {label:"7. Bxc4",note:"Regain the pawn with the bishop developed to an active square."},
+        {label:"7... Bb4",note:"Pin the Nc3 — sharp play follows as both sides develop actively."}
+       ]}
+    ]},
+    {name:"London System",variations:[
+      {name:"London Main Line",moves:"1. d4 d5 2. Nf3 Nf6 3. Bf4 e6 4. e3 Bd6 5. Bg3 O-O 6. Bd3 c5 7. c3 Nc6 8. Nbd2",
+       notes:[
+        {label:"1. d4",note:"Control the center."},
+        {label:"1... d5",note:"Black mirrors."},
+        {label:"2. Nf3",note:"Develop the knight."},
+        {label:"2... Nf6",note:"Develop."},
+        {label:"3. Bf4",note:"The London System — develop the bishop outside the pawn chain before playing e3."},
+        {label:"3... e6",note:"Solid — Black builds a compact structure."},
+        {label:"4. e3",note:"Now it's safe to close in — the bishop is already developed."},
+        {label:"4... Bd6",note:"Black challenges the Bf4, trying to trade it off."},
+        {label:"5. Bg3",note:"Retreat the bishop — it's still active and will help control e5."},
+        {label:"5... O-O",note:"Black castles."},
+        {label:"6. Bd3",note:"Develop — the bishop points at h7 and works with Ng5 threats."},
+        {label:"6... c5",note:"Black counter-strikes in the center."},
+        {label:"7. c3",note:"Solid — support d4 and prepare Nbd2."},
+        {label:"7... Nc6",note:"Black develops."},
+        {label:"8. Nbd2",note:"Complete development. White has a solid, flexible position. The London is all about slow build-up."}
+       ]},
+      {name:"London vs King's Indian",moves:"1. d4 Nf6 2. Nf3 g6 3. Bf4 Bg7 4. e3 O-O 5. Be2 d6 6. h3 c5 7. c3 Nc6 8. O-O",
+       notes:[
+        {label:"1. d4",note:"Control center."},
+        {label:"1... Nf6",note:"King's Indian setup begins."},
+        {label:"2. Nf3",note:"Develop."},
+        {label:"2... g6",note:"Black fianchettoes — King's Indian Defense."},
+        {label:"3. Bf4",note:"London vs King's Indian — develop before e3."},
+        {label:"3... Bg7",note:"Complete the fianchetto."},
+        {label:"4. e3",note:"Solid development."},
+        {label:"4... O-O",note:"Black castles early."},
+        {label:"5. Be2",note:"Develop the bishop — White keeps a very solid structure."},
+        {label:"5... d6",note:"Black prepares e5 later."},
+        {label:"6. h3",note:"Prevent Bg4 pinning the Nf3. A useful prophylactic move."},
+        {label:"6... c5",note:"Black strikes in the center."},
+        {label:"7. c3",note:"Maintain the d4 pawn."},
+        {label:"7... Nc6",note:"Develop."},
+        {label:"8. O-O",note:"Castle. White is solid — the London gives a reliable foundation against all setups."}
+       ]},
+      {name:"London Gambit",moves:"1. d4 d5 2. Nf3 Nf6 3. Bf4 c5 4. e3 Nc6 5. c3 Qb6 6. Qb3 c4 7. Qc2 Bf5 8. Qc1",
+       notes:[
+        {label:"1. d4",note:"Center."},
+        {label:"1... d5",note:"Mirror."},
+        {label:"2. Nf3",note:"Develop."},
+        {label:"2... Nf6",note:"Develop."},
+        {label:"3. Bf4",note:"London System."},
+        {label:"3... c5",note:"Black immediately challenges d4."},
+        {label:"4. e3",note:"Solid."},
+        {label:"4... Nc6",note:"Develop."},
+        {label:"5. c3",note:"Support d4."},
+        {label:"5... Qb6",note:"Attack b2 and put pressure on White immediately."},
+        {label:"6. Qb3",note:"Counter-attack — match Black's queen aggression."},
+        {label:"6... c4",note:"Black locks the center and gains queenside space."},
+        {label:"7. Qc2",note:"Reposition the queen to a useful square."},
+        {label:"7... Bf5",note:"Develop and exchange off White's London bishop."},
+        {label:"8. Qc1",note:"Defend the bishop and keep the position. An unusual but playable line in the London."}
+       ]},
+      {name:"London vs Dutch",moves:"1. d4 f5 2. Nf3 Nf6 3. Bf4 e6 4. e3 Be7 5. Bd3 O-O 6. O-O d6 7. c4 Nc6 8. Nc3",
+       notes:[
+        {label:"1. d4",note:"Center."},
+        {label:"1... f5",note:"Dutch Defense — Black grabs e4 and plans kingside activity."},
+        {label:"2. Nf3",note:"Develop."},
+        {label:"2... Nf6",note:"Develop."},
+        {label:"3. Bf4",note:"London vs Dutch — get the bishop out before e3."},
+        {label:"3... e6",note:"Solid."},
+        {label:"4. e3",note:"Now close the structure."},
+        {label:"4... Be7",note:"Develop and prepare castling."},
+        {label:"5. Bd3",note:"Aim the bishop at h7 — long-term pressure."},
+        {label:"5... O-O",note:"Castle."},
+        {label:"6. O-O",note:"Castle."},
+        {label:"6... d6",note:"Solid center defense."},
+        {label:"7. c4",note:"Strike the center — White expands and challenges Black's setup."},
+        {label:"7... Nc6",note:"Develop."},
+        {label:"8. Nc3",note:"Develop. White has a comfortable, solid position against the Dutch."}
+       ]}
+    ]},
+    {name:"Catalan Opening",variations:[
+      {name:"Open Catalan",moves:"1. d4 Nf6 2. c4 e6 3. g3 d5 4. Bg2 dxc4 5. Nf3 a6 6. O-O Nc6 7. Qc2 Rb8 8. Qa4",
+       notes:[
+        {label:"1. d4",note:"Queen's Pawn — closed game."},
+        {label:"1... Nf6",note:"Develop."},
+        {label:"2. c4",note:"Queen's Gambit structure."},
+        {label:"2... e6",note:"Solid — prepare d5."},
+        {label:"3. g3",note:"Catalan Opening — fianchetto the bishop for long-term pressure along the long diagonal."},
+        {label:"3... d5",note:"Black establishes the center."},
+        {label:"4. Bg2",note:"The Catalan bishop — this piece will dominate the entire game along the a8-h1 diagonal."},
+        {label:"4... dxc4",note:"Open Catalan — Black grabs the pawn. Now White must win it back."},
+        {label:"5. Nf3",note:"Develop and prepare to regain c4."},
+        {label:"5... a6",note:"Prevent Bb5+ and plan queenside expansion."},
+        {label:"6. O-O",note:"Castle — the Bg2 is now fully activated."},
+        {label:"6... Nc6",note:"Develop."},
+        {label:"7. Qc2",note:"Pressure c4 and prepare Nc3 or a4."},
+        {label:"7... Rb8",note:"Black prepares b5 to hold the c4 pawn."},
+        {label:"8. Qa4",note:"Target c6 and pin the Nc6. The Catalan bishop's long diagonal creates pressure throughout."}
+       ]},
+      {name:"Closed Catalan",moves:"1. d4 Nf6 2. c4 e6 3. g3 d5 4. Bg2 Be7 5. Nf3 O-O 6. O-O dxc4 7. Qc2 a6 8. Qxc4 b5",
+       notes:[
+        {label:"1. d4",note:"Center."},
+        {label:"1... Nf6",note:"Develop."},
+        {label:"2. c4",note:"Gambit structure."},
+        {label:"2... e6",note:"Solid."},
+        {label:"3. g3",note:"Catalan fianchetto plan."},
+        {label:"3... d5",note:"Black holds center."},
+        {label:"4. Bg2",note:"Activate the Catalan bishop."},
+        {label:"4... Be7",note:"Develop quietly — Closed Catalan setup."},
+        {label:"5. Nf3",note:"Develop."},
+        {label:"5... O-O",note:"Black castles."},
+        {label:"6. O-O",note:"Castle. Both sides are safely castled."},
+        {label:"6... dxc4",note:"Black captures — now the Open Catalan begins even in the 'Closed' variation."},
+        {label:"7. Qc2",note:"Prepare to regain c4."},
+        {label:"7... a6",note:"Prepare b5."},
+        {label:"8. Qxc4",note:"Regain the pawn."},
+        {label:"8... b5",note:"Black pushes immediately, starting queenside play. The Bg2 pressure vs Black's queenside activity is the key tension."}
+       ]},
+      {name:"Classical Catalan",moves:"1. d4 Nf6 2. c4 e6 3. g3 d5 4. Bg2 Be7 5. Nf3 O-O 6. O-O Nbd7 7. Qc2 c6 8. Nbd2 b6",
+       notes:[
+        {label:"1. d4",note:"Center."},
+        {label:"1... Nf6",note:"Develop."},
+        {label:"2. c4",note:"Gambit."},
+        {label:"2... e6",note:"Solid."},
+        {label:"3. g3",note:"Catalan."},
+        {label:"3... d5",note:"Center."},
+        {label:"4. Bg2",note:"Catalan bishop."},
+        {label:"4... Be7",note:"Develop."},
+        {label:"5. Nf3",note:"Develop."},
+        {label:"5... O-O",note:"Castle."},
+        {label:"6. O-O",note:"Castle."},
+        {label:"6... Nbd7",note:"Develop — Classical setup. Black keeps the position solid."},
+        {label:"7. Qc2",note:"Flexible — prepare Nc3 or e4."},
+        {label:"7... c6",note:"Solid center support."},
+        {label:"8. Nbd2",note:"Develop toward e4."},
+        {label:"8... b6",note:"Black prepares Bb7 — fighting for control of the long diagonal against the Bg2."}
+       ]},
+      {name:"Catalan Gambit",moves:"1. d4 Nf6 2. c4 e6 3. g3 d5 4. Nf3 dxc4 5. Bg2 Nc6 6. O-O Rb8 7. Nc3 b5 8. a4 b4",
+       notes:[
+        {label:"1. d4",note:"Center."},
+        {label:"1... Nf6",note:"Develop."},
+        {label:"2. c4",note:"Gambit."},
+        {label:"2... e6",note:"Solid."},
+        {label:"3. g3",note:"Catalan fianchetto."},
+        {label:"3... d5",note:"Center."},
+        {label:"4. Nf3",note:"Develop before Bg2."},
+        {label:"4... dxc4",note:"Black grabs the c4 pawn."},
+        {label:"5. Bg2",note:"Develop and immediately pressure the c4 pawn."},
+        {label:"5... Nc6",note:"Develop."},
+        {label:"6. O-O",note:"Castle — the Bg2 is now very active."},
+        {label:"6... Rb8",note:"Prepare b5 to defend c4."},
+        {label:"7. Nc3",note:"Develop and pressure the center."},
+        {label:"7... b5",note:"Defend c4 aggressively."},
+        {label:"8. a4",note:"Attack the pawn chain immediately."},
+        {label:"8... b4",note:"Black pushes forward — sharp gambit play as both sides attack each other's structure."}
+       ]}
+    ]},
+    {name:"Against the Sicilian",variations:[
+      {name:"Open – Najdorf",moves:"1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Bg5 e6 7. f4 Nbd7 8. Qf3 Qc7",
+       notes:[
+        {label:"1. e4",note:"Open game."},
+        {label:"1... c5",note:"Sicilian Defense — Black avoids symmetry and fights for d4."},
+        {label:"2. Nf3",note:"Develop and prepare d4."},
+        {label:"2... d6",note:"Solid — prepare Nf6."},
+        {label:"3. d4",note:"The Open Sicilian — strike the center."},
+        {label:"3... cxd4",note:"Black captures, opening the c-file."},
+        {label:"4. Nxd4",note:"Recapture, dominating the center."},
+        {label:"4... Nf6",note:"Develop and attack e4."},
+        {label:"5. Nc3",note:"Develop."},
+        {label:"5... a6",note:"Najdorf Variation — prevent Bb5+ and prepare b5 queenside expansion."},
+        {label:"6. Bg5",note:"English Attack setup — pin the Nf6 and prepare f4-f5 kingside pressure."},
+        {label:"6... e6",note:"Break the pin and solidify the center."},
+        {label:"7. f4",note:"Stake kingside space and prepare f5. White goes for a direct attack."},
+        {label:"7... Nbd7",note:"Develop and prepare ...Nc5 or ...b5."},
+        {label:"8. Qf3",note:"Aim at the a3-f8 diagonal and support f4-f5."},
+        {label:"8... Qc7",note:"Black prepares queenside play. A sharp, double-edged game lies ahead."}
+       ]},
+      {name:"Open – Dragon",moves:"1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be3 Bg7 7. f3 O-O 8. Qd2 Nc6",
+       notes:[
+        {label:"1. e4",note:"Open game."},
+        {label:"1... c5",note:"Sicilian."},
+        {label:"2. Nf3",note:"Prepare d4."},
+        {label:"2... d6",note:"Solid."},
+        {label:"3. d4",note:"Open Sicilian."},
+        {label:"3... cxd4",note:"Black captures."},
+        {label:"4. Nxd4",note:"Recapture."},
+        {label:"4... Nf6",note:"Develop."},
+        {label:"5. Nc3",note:"Develop."},
+        {label:"5... g6",note:"Dragon Variation — Black fianchettoes the bishop to g7."},
+        {label:"6. Be3",note:"Yugoslav Attack setup — develop the bishop and prepare f3, Qd2, O-O-O."},
+        {label:"6... Bg7",note:"Complete the Dragon fianchetto — this bishop is Black's most powerful piece."},
+        {label:"7. f3",note:"Prevent Ng4 attacking Be3, and support the e4 pawn."},
+        {label:"7... O-O",note:"Black castles kingside — setting up the classic attacking race."},
+        {label:"8. Qd2",note:"Prepare O-O-O — White castles queenside and attacks the kingside."},
+        {label:"8... Nc6",note:"Develop. A furious race begins: White attacks the kingside, Black counter-attacks the queenside."}
+       ]},
+      {name:"Alapin (2.c3)",moves:"1. e4 c5 2. c3 Nf6 3. e5 Nd5 4. d4 cxd4 5. Nf3 Nc6 6. cxd4 d6 7. Bc4 e6 8. O-O",
+       notes:[
+        {label:"1. e4",note:"Open game."},
+        {label:"1... c5",note:"Sicilian."},
+        {label:"2. c3",note:"Alapin Variation — avoid the open Sicilian, prepare d4 with support."},
+        {label:"2... Nf6",note:"Counter-attack e4 immediately."},
+        {label:"3. e5",note:"Drive the knight back and seize space."},
+        {label:"3... Nd5",note:"Best — the knight retreats to a centralized square."},
+        {label:"4. d4",note:"Build the full pawn center."},
+        {label:"4... cxd4",note:"Black captures to open the c-file."},
+        {label:"5. Nf3",note:"Develop and prepare to recapture."},
+        {label:"5... Nc6",note:"Develop and pressure d4."},
+        {label:"6. cxd4",note:"Recapture — White has a strong center. Black must challenge it."},
+        {label:"6... d6",note:"Attack the e5 pawn and prepare to break the center."},
+        {label:"7. Bc4",note:"Develop — the bishop targets d5 and f7."},
+        {label:"7... e6",note:"Solid — Black undermines e5 step by step."},
+        {label:"8. O-O",note:"Castle. White has a lead in development and active pieces. The Alapin is a reliable anti-Sicilian weapon."}
+       ]},
+      {name:"Grand Prix Attack",moves:"1. e4 c5 2. Nc3 Nc6 3. f4 g6 4. Nf3 Bg7 5. Bb5 Nd4 6. O-O Nxb5 7. Nxb5 d6 8. d3",
+       notes:[
+        {label:"1. e4",note:"Open game."},
+        {label:"1... c5",note:"Sicilian."},
+        {label:"2. Nc3",note:"Develop — avoid the Open Sicilian."},
+        {label:"2... Nc6",note:"Develop."},
+        {label:"3. f4",note:"Grand Prix Attack — immediate kingside aggression before Black organizes."},
+        {label:"3... g6",note:"Black fianchettoes to fight for the kingside."},
+        {label:"4. Nf3",note:"Develop and control e5."},
+        {label:"4... Bg7",note:"Complete the fianchetto."},
+        {label:"5. Bb5",note:"Pin the Nc6 — pressure in the center."},
+        {label:"5... Nd4",note:"Attack the Bb5 with tempo."},
+        {label:"6. O-O",note:"Castle — keep the position solid while Black's knight is out of position."},
+        {label:"6... Nxb5",note:"Black wins the bishop pair."},
+        {label:"7. Nxb5",note:"Recapture with the knight — target d6 and c7."},
+        {label:"7... d6",note:"Defend against Nd6+ and Nc7+ threats."},
+        {label:"8. d3",note:"Solid — support e4 and prepare a slow buildup. White has good attacking chances on the kingside."}
+       ]}
+    ]},
+    {name:"Against the Caro-Kann",variations:[
+      {name:"Classical (3.Nc3)",moves:"1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Bf5 5. Ng3 Bg6 6. h4 h6 7. Nf3 Nd7 8. h5 Bh7 9. Bd3 Bxd3 10. Qxd3",
+       notes:[
+        {label:"1. e4",note:"Open game."},
+        {label:"1... c6",note:"Caro-Kann Defense — solid, prepares d5 without weakening the bishop."},
+        {label:"2. d4",note:"Build the center."},
+        {label:"2... d5",note:"Challenge the center immediately."},
+        {label:"3. Nc3",note:"Classical Variation — defend e4 and prepare to fight for the center."},
+        {label:"3... dxe4",note:"Black captures, giving White a dynamic position."},
+        {label:"4. Nxe4",note:"Recapture — now the knight dominates the center."},
+        {label:"4... Bf5",note:"Classic Caro-Kann move — develop the light-squared bishop before closing it in."},
+        {label:"5. Ng3",note:"Drive back the bishop and fight for the g6 square."},
+        {label:"5... Bg6",note:"Best — the bishop retreats to a safe square."},
+        {label:"6. h4",note:"Attack the bishop immediately — create long-term weaknesses in Black's kingside."},
+        {label:"6... h6",note:"Stop h5, but the pawn on h6 can become a target."},
+        {label:"7. Nf3",note:"Develop — activate all pieces."},
+        {label:"7... Nd7",note:"Develop toward the center."},
+        {label:"8. h5",note:"Drive the bishop to a passive square."},
+        {label:"8... Bh7",note:"Forced retreat — the bishop is now passive on h7."},
+        {label:"9. Bd3",note:"Develop and trade off the bishop, gaining the bishop pair."},
+        {label:"9... Bxd3",note:"Black trades."},
+        {label:"10. Qxd3",note:"Recapture — White has active pieces and a clear edge with the bishop pair."}
+       ]},
+      {name:"Advance Variation",moves:"1. e4 c6 2. d4 d5 3. e5 Bf5 4. Nf3 e6 5. Be2 Nd7 6. O-O c5 7. c3 Nc6 8. Na3 cxd4 9. cxd4",
+       notes:[
+        {label:"1. e4",note:"Open game."},
+        {label:"1... c6",note:"Caro-Kann."},
+        {label:"2. d4",note:"Build center."},
+        {label:"2... d5",note:"Fight for center."},
+        {label:"3. e5",note:"Advance Variation — grab space and fix the pawn structure."},
+        {label:"3... Bf5",note:"Classic Caro-Kann idea — develop the light bishop before e6 closes it in."},
+        {label:"4. Nf3",note:"Develop."},
+        {label:"4... e6",note:"Consolidate — close the center and prepare Nd7-f8-e7."},
+        {label:"5. Be2",note:"Develop quietly — prepare O-O and then attack."},
+        {label:"5... Nd7",note:"Develop toward the center."},
+        {label:"6. O-O",note:"Castle."},
+        {label:"6... c5",note:"Counter-strike the center — classic Caro-Kann response to e5."},
+        {label:"7. c3",note:"Support d4 — maintain the center."},
+        {label:"7... Nc6",note:"Develop and pressure d4."},
+        {label:"8. Na3",note:"Develop the knight to defend d4."},
+        {label:"8... cxd4",note:"Black resolves the tension."},
+        {label:"9. cxd4",note:"Recapture — White has a strong pawn center and a space advantage."}
+       ]},
+      {name:"Exchange Variation",moves:"1. e4 c6 2. d4 d5 3. exd5 cxd5 4. Bd3 Nc6 5. c3 Nf6 6. Bf4 Bg4 7. Qb3 Qd7 8. Nd2",
+       notes:[
+        {label:"1. e4",note:"Open."},
+        {label:"1... c6",note:"Caro-Kann."},
+        {label:"2. d4",note:"Center."},
+        {label:"2... d5",note:"Challenge."},
+        {label:"3. exd5",note:"Exchange Variation — simplify early and play for a slight structural edge."},
+        {label:"3... cxd5",note:"Black recaptures — symmetrical pawns."},
+        {label:"4. Bd3",note:"Develop — aim the bishop at h7."},
+        {label:"4... Nc6",note:"Develop."},
+        {label:"5. c3",note:"Solid center support."},
+        {label:"5... Nf6",note:"Develop."},
+        {label:"6. Bf4",note:"Develop the light bishop — active placement."},
+        {label:"6... Bg4",note:"Pin the Nf3 (not yet played) — active development."},
+        {label:"7. Qb3",note:"Attack b7 and pressure d5 simultaneously."},
+        {label:"7... Qd7",note:"Defend b7 and prepare to develop."},
+        {label:"8. Nd2",note:"Develop the knight to e2 or f3 and prepare O-O. White has a solid, slightly better endgame structure."}
+       ]},
+      {name:"Fantasy Variation",moves:"1. e4 c6 2. d4 d5 3. f3 dxe4 4. fxe4 e5 5. Nf3 Bg4 6. Bc4 exd4 7. O-O Bc5+ 8. Kh1",
+       notes:[
+        {label:"1. e4",note:"Open."},
+        {label:"1... c6",note:"Caro-Kann."},
+        {label:"2. d4",note:"Center."},
+        {label:"2... d5",note:"Challenge."},
+        {label:"3. f3",note:"Fantasy Variation — aggressive and unusual. White prepares a broad center."},
+        {label:"3... dxe4",note:"Black captures immediately."},
+        {label:"4. fxe4",note:"Recapture — White has a large center but slightly weakened king."},
+        {label:"4... e5",note:"Counter! Black fights back in the center."},
+        {label:"5. Nf3",note:"Develop and defend against ...Bg4 ideas."},
+        {label:"5... Bg4",note:"Pin the Nf3 — active development."},
+        {label:"6. Bc4",note:"Develop with tempo — target f7."},
+        {label:"6... exd4",note:"Black grabs the d4 pawn."},
+        {label:"7. O-O",note:"Castle into the attack — sacrificing material for activity."},
+        {label:"7... Bc5+",note:"Check — Black picks up the bishop on c4 next."},
+        {label:"8. Kh1",note:"Safe king move. White has sacrificed pawns for a massive development lead and attacking chances."}
+       ]}
+    ]},
+    {name:"Ponziani Opening",variations:[
+      {name:"Main Line",moves:"1. e4 e5 2. Nf3 Nc6 3. c3 Nf6 4. d4 Nxe4 5. d5 Bc5 6. dxc6 Bxf2+ 7. Ke2 Bb6 8. cxd7+",
+       notes:[
+        {label:"1. e4",note:"Open game."},
+        {label:"1... e5",note:"Mirror."},
+        {label:"2. Nf3",note:"Develop."},
+        {label:"2... Nc6",note:"Defend."},
+        {label:"3. c3",note:"Ponziani Opening — prepare d4 while keeping the pawn structure flexible."},
+        {label:"3... Nf6",note:"Develop and attack e4."},
+        {label:"4. d4",note:"Strike the center immediately."},
+        {label:"4... Nxe4",note:"Black takes the pawn — a gambit accepted."},
+        {label:"5. d5",note:"Attack the Nc6 and gain space — the position becomes very sharp."},
+        {label:"5... Bc5",note:"Develop and pressure f2."},
+        {label:"6. dxc6",note:"Capture and threaten cxd7+ — complications follow."},
+        {label:"6... Bxf2+",note:"Black gives check and wins material, but White gains activity."},
+        {label:"7. Ke2",note:"King walks up — bold! White accepts the disruption for the attack."},
+        {label:"7... Bb6",note:"Retreat the bishop to safety."},
+        {label:"8. cxd7+",note:"White promotes the pawn complications — a chaotic, forcing position with both sides taking risks."}
+       ]},
+      {name:"Ponziani Gambit",moves:"1. e4 e5 2. Nf3 Nc6 3. c3 d5 4. Qa4 dxe4 5. Nxe5 Qd5 6. Nxc6 bxc6 7. Bc4 Qd6",
+       notes:[
+        {label:"1. e4",note:"Open."},
+        {label:"1... e5",note:"Mirror."},
+        {label:"2. Nf3",note:"Develop."},
+        {label:"2... Nc6",note:"Defend."},
+        {label:"3. c3",note:"Ponziani."},
+        {label:"3... d5",note:"Counter in the center — best response to the Ponziani."},
+        {label:"4. Qa4",note:"Gambit line — pressure the Nc6 and complicate immediately."},
+        {label:"4... dxe4",note:"Black grabs the pawn."},
+        {label:"5. Nxe5",note:"Take the e5 pawn with the knight — White sacrifices for activity."},
+        {label:"5... Qd5",note:"Black grabs both knights."},
+        {label:"6. Nxc6",note:"White captures the Nc6 — complications everywhere."},
+        {label:"6... bxc6",note:"Black recaptures — doubled pawns but material ahead."},
+        {label:"7. Bc4",note:"Develop with tempo — threaten the Qd5."},
+        {label:"7... Qd6",note:"Best square for the queen. White has sacrificed material for a huge attack. Extremely sharp."}
+       ]},
+      {name:"Spanish Fork Trick",moves:"1. e4 e5 2. Nf3 Nc6 3. c3 f5 4. d4 fxe4 5. Ng5 d5 6. dxe5 Nh6 7. f3 exf3 8. Nxf3",
+       notes:[
+        {label:"1. e4",note:"Open."},
+        {label:"1... e5",note:"Mirror."},
+        {label:"2. Nf3",note:"Develop."},
+        {label:"2... Nc6",note:"Defend."},
+        {label:"3. c3",note:"Ponziani."},
+        {label:"3... f5",note:"Aggressive — Black attacks e4 with the f-pawn immediately."},
+        {label:"4. d4",note:"Strike the center before Black gets organized."},
+        {label:"4... fxe4",note:"Black grabs e4."},
+        {label:"5. Ng5",note:"Attack f7 directly — the Fork Trick begins."},
+        {label:"5... d5",note:"Best — counter in the center."},
+        {label:"6. dxe5",note:"Capture and maintain the pressure."},
+        {label:"6... Nh6",note:"Defend f7 — the only decent move."},
+        {label:"7. f3",note:"Undermine the e4 pawn."},
+        {label:"7... exf3",note:"Black captures."},
+        {label:"8. Nxf3",note:"Recapture — White has active pieces and Black's king is unsafe. Wild, tactical play follows."}
+       ]},
+      {name:"Caro Variation",moves:"1. e4 e5 2. Nf3 Nc6 3. c3 d5 4. Bb5 Nge7 5. exd5 Nxd5 6. O-O Bd6 7. d4 exd4 8. cxd4",
+       notes:[
+        {label:"1. e4",note:"Open."},
+        {label:"1... e5",note:"Mirror."},
+        {label:"2. Nf3",note:"Develop."},
+        {label:"2... Nc6",note:"Defend."},
+        {label:"3. c3",note:"Ponziani."},
+        {label:"3... d5",note:"Counter in the center."},
+        {label:"4. Bb5",note:"Caro Variation — pin the Nc6 Ruy Lopez style after 1.e4 e5."},
+        {label:"4... Nge7",note:"Develop the knight to e7, planning Nxd5 or Ng6."},
+        {label:"5. exd5",note:"Capture and open the position."},
+        {label:"5... Nxd5",note:"Recapture with the knight — central control."},
+        {label:"6. O-O",note:"Castle."},
+        {label:"6... Bd6",note:"Develop the bishop — target h2 eventually."},
+        {label:"7. d4",note:"Strike the center and challenge Black's knight."},
+        {label:"7... exd4",note:"Black captures."},
+        {label:"8. cxd4",note:"Recapture — White has a strong center and active pieces. A solid Ponziani position."}
+       ]}
+    ]}
+  ],
+  black:[
+    {name:"Sicilian Defense",variations:[
+      {name:"Najdorf Variation",moves:"1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Bg5 e6 7. f4 Qb6 8. Qd2 Qxb2",notes:[]},
+      {name:"Dragon Variation",moves:"1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be3 Bg7 7. f3 O-O 8. Qd2 Nc6 9. O-O-O d5",notes:[]},
+      {name:"Scheveningen",moves:"1. e4 c5 2. Nf3 e6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 d6 6. Be2 Be7 7. O-O O-O 8. f4 Nc6",notes:[]},
+      {name:"Classical Variation",moves:"1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 d6 6. Bg5 e6 7. Qd2 Be7 8. O-O-O O-O",notes:[]}
+    ]},
+    {name:"Caro-Kann Defense",variations:[
+      {name:"Classical Line",moves:"1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Bf5 5. Ng3 Bg6 6. h4 h6 7. Nf3 Nd7 8. h5 Bh7 9. Bd3 Bxd3 10. Qxd3 e6",notes:[]},
+      {name:"Advance Variation",moves:"1. e4 c6 2. d4 d5 3. e5 Bf5 4. Nf3 e6 5. Be2 Nd7 6. O-O Ne7 7. Na3 c5 8. c3 Nc6",notes:[]},
+      {name:"Panov-Botvinnik",moves:"1. e4 c6 2. d4 d5 3. exd5 cxd5 4. c4 Nf6 5. Nc3 e6 6. Nf3 Be7 7. cxd5 Nxd5 8. Bd3 Nc6 9. O-O O-O",notes:[]},
+      {name:"Two Knights",moves:"1. e4 c6 2. Nc3 d5 3. Nf3 Bg4 4. h3 Bxf3 5. Qxf3 e6 6. d4 Nf6 7. Bd3 Bb4 8. O-O O-O",notes:[]}
+    ]},
+    {name:"French Defense",variations:[
+      {name:"Winawer Variation",moves:"1. e4 e6 2. d4 d5 3. Nc3 Bb4 4. e5 c5 5. a3 Bxc3+ 6. bxc3 Ne7 7. Qg4 Qc7 8. Qxg7 Rg8 9. Qxh7 cxd4",notes:[]},
+      {name:"Classical Variation",moves:"1. e4 e6 2. d4 d5 3. Nc3 Nf6 4. Bg5 Be7 5. e5 Nfd7 6. Bxe7 Qxe7 7. f4 a6 8. Nf3 c5",notes:[]},
+      {name:"Tarrasch Variation",moves:"1. e4 e6 2. d4 d5 3. Nd2 Nf6 4. e5 Nfd7 5. Bd3 c5 6. c3 Nc6 7. Ne2 cxd4 8. cxd4 f6",notes:[]},
+      {name:"Advance Variation",moves:"1. e4 e6 2. d4 d5 3. e5 c5 4. c3 Nc6 5. Nf3 Qb6 6. a3 c4 7. Nbd2 Na5 8. Be2 Bd7",notes:[]}
+    ]},
+    {name:"Scandinavian Defense",variations:[
+      {name:"Main Line (3...Qd6)",moves:"1. e4 d5 2. exd5 Qxd5 3. Nc3 Qd6 4. d4 Nf6 5. Nf3 a6 6. Ne5 c6 7. Bc4 b5 8. Bb3",notes:[]},
+      {name:"Modern (3...Qa5)",moves:"1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5 4. d4 Nf6 5. Nf3 Bg4 6. h3 Bh5 7. g4 Bg6 8. Ne5",notes:[]},
+      {name:"Icelandic Gambit",moves:"1. e4 d5 2. exd5 Nf6 3. c4 e6 4. dxe6 Bxe6 5. d4 Bb4+ 6. Nc3 Qe7 7. Be3 Nc6 8. a3 Bxc3+",notes:[]},
+      {name:"Portuguese Gambit",moves:"1. e4 d5 2. exd5 Nf6 3. d4 Bg4 4. Nf3 Qxd5 5. Be2 Bxf3 6. Bxf3 Qe6+ 7. Qe2 Qxe2+",notes:[]}
+    ]},
+    {name:"Queen's Gambit Declined",variations:[
+      {name:"Orthodox Defense",moves:"1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7 7. Rc1 c6 8. Bd3 dxc4 9. Bxc4 Nd5",notes:[]},
+      {name:"Ragozin Defense",moves:"1. d4 d5 2. c4 e6 3. Nf3 Nf6 4. Nc3 Bb4 5. Bg5 h6 6. Bxf6 Qxf6 7. e3 O-O 8. Rc1 dxc4 9. Bxc4",notes:[]},
+      {name:"Semi-Tarrasch",moves:"1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Nf3 c5 5. cxd5 Nxd5 6. e3 Nc6 7. Bd3 cxd4 8. exd4 Be7",notes:[]},
+      {name:"Lasker Defense",moves:"1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 h6 7. Bh4 Ne4 8. Bxe7 Qxe7 9. Nxe4 dxe4",notes:[]}
+    ]},
+    {name:"King's Indian Defense",variations:[
+      {name:"Classical Variation",moves:"1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 e5 7. O-O Nc6 8. d5 Ne7 9. Ne1 Nd7",notes:[]},
+      {name:"Samisch Variation",moves:"1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. f3 O-O 6. Be3 e5 7. d5 Nh5 8. Qd2 Qh4+ 9. g3",notes:[]},
+      {name:"Four Pawns Attack",moves:"1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. f4 O-O 6. Nf3 c5 7. dxc5 Qa5 8. Bd3 Qxc5 9. Qe2",notes:[]},
+      {name:"Averbakh Variation",moves:"1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Be2 O-O 6. Bg5 c5 7. d5 Qb6 8. Qd2 Nbd7 9. Nf3",notes:[]}
+    ]},
+    {name:"Slav Defense",variations:[
+      {name:"Main Line",moves:"1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 dxc4 5. a4 Bf5 6. e3 e6 7. Bxc4 Bb4 8. O-O O-O 9. Qe2",notes:[]},
+      {name:"Semi-Slav (Meran)",moves:"1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 e6 5. e3 Nbd7 6. Bd3 dxc4 7. Bxc4 b5 8. Bd3 Bb7 9. e4",notes:[]},
+      {name:"Semi-Slav (Anti-Meran)",moves:"1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 e6 5. Bg5 h6 6. Bh4 dxc4 7. e4 g5 8. Bg3 b5 9. Be2 Bb7",notes:[]},
+      {name:"Chebanenko Variation",moves:"1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 a6 5. e3 e6 6. b3 Bb4 7. Bd2 Nbd7 8. Bd3 O-O",notes:[]}
+    ]},
+    {name:"Nimzo-Indian Defense",variations:[
+      {name:"Classical (4.Qc2)",moves:"1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. Qc2 O-O 5. a3 Bxc3+ 6. Qxc3 b6 7. Bg5 Bb7 8. e3 d6 9. f3",notes:[]},
+      {name:"Rubinstein (4.e3)",moves:"1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. e3 O-O 5. Bd3 d5 6. Nf3 c5 7. O-O Nc6 8. a3 Bxc3 9. bxc3 dxc4",notes:[]},
+      {name:"Samisch (4.a3)",moves:"1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. a3 Bxc3+ 5. bxc3 O-O 6. e3 c5 7. Bd3 Nc6 8. Ne2 b6 9. e4 Ne8",notes:[]},
+      {name:"Leningrad (4.Bg5)",moves:"1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. Bg5 h6 5. Bh4 c5 6. d5 d6 7. e3 Bxc3+ 8. bxc3 e5 9. Nf3",notes:[]}
+    ]}
+  ]
+};
+
+// Build quiz flat list
+var ALL_OPENINGS_FLAT=[];
+(function(){
+  OPENINGS.white.forEach(function(op){op.variations.forEach(function(v){ALL_OPENINGS_FLAT.push({openingName:op.name,varName:v.name,moves:v.moves,notes:v.notes,color:'white'});});});
+  OPENINGS.black.forEach(function(op){op.variations.forEach(function(v){ALL_OPENINGS_FLAT.push({openingName:op.name,varName:v.name,moves:v.moves,notes:v.notes||[],color:'black'});});});
+})();
+
+// Populate quiz select
+var $quizSelect=document.getElementById('quizOpeningSelect');
+(function(){
+  var groups={};
+  ALL_OPENINGS_FLAT.forEach(function(item,i){
+    var k=item.color+':'+item.openingName;
+    if(!groups[k]){var og=document.createElement('optgroup');og.label=(item.color==='white'?'⬜ ':'⬛ ')+item.openingName;groups[k]=og;$quizSelect.appendChild(og);}
+    var opt=document.createElement('option');opt.value=i;opt.textContent=item.varName;groups[k].appendChild(opt);
+  });
+})();
+
+// State
+var chess=new Chess(),fullGame=new Chess(),historyMoves=[],viewIndex=0,flipped=false,selected=null,pendingPromotion=null;
+var PIECES={wK:'\u2654',wQ:'\u2655',wR:'\u2656',wB:'\u2657',wN:'\u2658',wP:'\u2659',bK:'\u265A',bQ:'\u265B',bR:'\u265C',bB:'\u265D',bN:'\u265E',bP:'\u265F'};
+function pieceImageURL(k){return 'https://cdn.jsdelivr.net/gh/lichess-org/lila@master/public/piece/cburnett/'+k+'.svg';}
+
+var $board=document.getElementById('board'),$moves=document.getElementById('moves'),$turn=document.getElementById('turn'),$status=document.getElementById('status'),$fen=document.getElementById('fen'),$pgn=document.getElementById('pgn'),$moveCount=document.getElementById('moveCount'),$toast=document.getElementById('toast'),$promoModal=document.getElementById('promoModal'),$promoPieces=document.getElementById('promoPieces'),$thinking=document.getElementById('thinking'),$engineToggle=document.getElementById('engineToggle'),$hintToggle=document.getElementById('hintToggle'),$hintArrow=document.getElementById('hintArrow');
+var $opStudyBar=document.getElementById('opStudyBar'),$opStudyName=document.getElementById('opStudyName');
+var $opAnnotation=document.getElementById('opAnnotation'),$opAnnMove=document.getElementById('opAnnMove'),$opAnnText=document.getElementById('opAnnText');
+var $quizActiveBar=document.getElementById('quizActiveBar'),$quizBarTitle=document.getElementById('quizBarTitle'),$quizBarSub=document.getElementById('quizBarSub'),$quizFeedback=document.getElementById('quizFeedback');
+var $btnQuizRetry=document.getElementById('btnQuizRetry'),$btnQuizNext=document.getElementById('btnQuizNext');
+
+var engineEnabled=false,humanColor='w',engineDepth=2,engineThinking=false,engineRequestId=0;
+var hintEnabled=false,hintRequestId=0;
+
+// Engine
+var PVAL={p:100,n:320,b:330,r:500,q:900,k:20000};
+var PST={p:[0,0,0,0,0,0,0,0,5,10,10,-20,-20,10,10,5,5,-5,-10,0,0,-10,-5,5,0,0,0,20,20,0,0,0,5,5,10,25,25,10,5,5,10,10,20,30,30,20,10,10,50,50,50,50,50,50,50,50,0,0,0,0,0,0,0,0],n:[-50,-40,-30,-30,-30,-30,-40,-50,-40,-20,0,5,5,0,-20,-40,-30,5,10,15,15,10,5,-30,-30,0,15,20,20,15,0,-30,-30,5,15,20,20,15,5,-30,-30,0,10,15,15,10,0,-30,-40,-20,0,0,0,0,-20,-40,-50,-40,-30,-30,-30,-30,-40,-50],b:[-20,-10,-10,-10,-10,-10,-10,-20,-10,5,0,0,0,0,5,-10,-10,10,10,10,10,10,10,-10,-10,0,10,10,10,10,0,-10,-10,5,5,10,10,5,5,-10,-10,0,5,10,10,5,0,-10,-10,0,0,0,0,0,0,-10,-20,-10,-10,-10,-10,-10,-10,-20],r:[0,0,5,10,10,5,0,0,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,5,10,10,10,10,10,10,5,0,0,0,0,0,0,0,0],q:[-20,-10,-10,-5,-5,-10,-10,-20,-10,0,5,0,0,0,0,-10,-10,5,5,5,5,5,0,-10,0,0,5,5,5,5,0,-5,-5,0,5,5,5,5,0,-5,-10,0,5,5,5,5,0,-10,-10,0,0,0,0,0,0,-10,-20,-10,-10,-5,-5,-10,-10,-20],k:[20,30,10,0,0,10,30,20,20,20,0,0,0,0,20,20,-10,-20,-20,-20,-20,-20,-20,-10,-20,-30,-30,-40,-40,-30,-30,-20,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30]};
+function evaluate(c){if(c.in_checkmate())return c.turn()==='w'?-100000:100000;if(c.in_stalemate()||c.in_threefold_repetition()||c.insufficient_material())return 0;var s=0,b=c.board();for(var r=0;r<8;r++)for(var f=0;f<8;f++){var p=b[r][f];if(!p)continue;var rb=7-r,i=p.color==='w'?rb*8+f:(7-rb)*8+f;s+=p.color==='w'?PVAL[p.type]+PST[p.type][i]:-(PVAL[p.type]+PST[p.type][i]);}return s;}
+function orderMoves(m){return m.slice().sort(function(a,b){var sa=0,sb=0;if(a.captured)sa+=10*PVAL[a.captured]-PVAL[a.piece];if(b.captured)sb+=10*PVAL[b.captured]-PVAL[b.piece];if(a.promotion)sa+=800;if(b.promotion)sb+=800;return sb-sa;});}
+function negamax(c,d,a,b){if(d===0)return c.turn()==='w'?evaluate(c):-evaluate(c);var m=c.moves({verbose:true});if(!m.length)return c.in_checkmate()?-100000-d:0;m=orderMoves(m);var best=-Infinity;for(var i=0;i<m.length;i++){c.move(m[i]);var s=-negamax(c,d-1,-b,-a);c.undo();if(s>best)best=s;if(best>a)a=best;if(a>=b)break;}return best;}
+function findBestMove(c,d){var m=c.moves({verbose:true});if(!m.length)return null;m=orderMoves(m);var best=null,bs=-Infinity,eq=[];for(var i=0;i<m.length;i++){c.move(m[i]);var s=-negamax(c,d-1,-Infinity,Infinity);c.undo();if(s>bs){bs=s;best=m[i];eq=[m[i]];}else if(s===bs){eq.push(m[i]);}}if(eq.length>1)best=eq[Math.floor(Math.random()*eq.length)];return best;}
+function showThinking(on){engineThinking=on;$thinking.classList.toggle('show',on);}
+function cancelEngine(){engineRequestId++;showThinking(false);}
+function maybeEngineMove(){
+  if(!engineEnabled||engineThinking)return;if(chess.turn()===humanColor)return;
+  if(chess.in_checkmate()||chess.in_stalemate()||chess.in_draw())return;if(!isAtTip())return;
+  showThinking(true);var myId=++engineRequestId,sf=chess.fen();
+  setTimeout(function(){if(myId!==engineRequestId){showThinking(false);return;}var work=new Chess(chess.fen()),move;try{move=findBestMove(work,engineDepth);}catch(e){showThinking(false);return;}if(myId!==engineRequestId||chess.fen()!==sf){showThinking(false);return;}showThinking(false);if(!move)return;chess.move({from:move.from,to:move.to,promotion:move.promotion});fullGame.move({from:move.from,to:move.to,promotion:move.promotion});syncFullFromHistory();viewIndex=historyMoves.length;selected=null;renderAll();},80);
+}
+
+function squareToBoardXY(sq){var f=sq.charCodeAt(0)-97,r=parseInt(sq[1],10)-1;if(flipped){f=7-f;r=7-r;}return{x:f*10+5,y:(7-r)*10+5};}
+function drawHintArrow(f,t){if(!f||!t){$hintArrow.setAttribute('opacity','0');return;}var a=squareToBoardXY(f),b=squareToBoardXY(t),dx=b.x-a.x,dy=b.y-a.y,len=Math.sqrt(dx*dx+dy*dy)||1,nx=dx/len,ny=dy/len;$hintArrow.setAttribute('x1',(a.x+nx*2.6).toFixed(2));$hintArrow.setAttribute('y1',(a.y+ny*2.6).toFixed(2));$hintArrow.setAttribute('x2',(b.x-nx*3.6).toFixed(2));$hintArrow.setAttribute('y2',(b.y-ny*3.6).toFixed(2));$hintArrow.setAttribute('opacity','0.9');}
+function clearHintArrow(){$hintArrow.setAttribute('opacity','0');}
+function computeHintMove(){if(!hintEnabled){clearHintArrow();return;}if(chess.in_checkmate()||chess.in_stalemate()||chess.in_draw()){clearHintArrow();return;}var myId=++hintRequestId,sf=chess.fen(),hd=Math.min(engineDepth+1,4);setTimeout(function(){if(myId!==hintRequestId)return;var work=new Chess(chess.fen()),move;try{move=findBestMove(work,hd);}catch(e){return;}if(myId!==hintRequestId||chess.fen()!==sf)return;if(!move){clearHintArrow();return;}drawHintArrow(move.from,move.to);},30);}
+
+function rebuildViewToIndex(idx){chess=new Chess();for(var i=0;i<idx&&i<historyMoves.length;i++)chess.move({from:historyMoves[i].from,to:historyMoves[i].to,promotion:historyMoves[i].promotion});viewIndex=idx;}
+function syncFullFromHistory(){historyMoves=fullGame.history({verbose:true});}
+function isAtTip(){return viewIndex===historyMoves.length;}
+function lastDisplayedMove(){return viewIndex===0?null:historyMoves[viewIndex-1];}
+function showToast(msg,kind){$toast.textContent=msg;$toast.className='toast show'+(kind==='error'?' error':'');clearTimeout(showToast._t);showToast._t=setTimeout(function(){$toast.className='toast';},1900);}
+
+function renderBoard(){
+  $board.innerHTML='';
+  var ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];
+  var files=flipped?['h','g','f','e','d','c','b','a']:['a','b','c','d','e','f','g','h'];
+  var lm=lastDisplayedMove(),inCheck=chess.in_check&&chess.in_check(),ks=null;
+  if(inCheck){var bd=chess.board();for(var r=0;r<8;r++)for(var f2=0;f2<8;f2++){var pp=bd[r][f2];if(pp&&pp.type==='k'&&pp.color===chess.turn())ks='abcdefgh'[f2]+(8-r);}}
+  var lt=[];if(selected){var mvs=chess.moves({square:selected,verbose:true});lt=mvs.map(function(m){return{to:m.to,captured:!!m.captured||m.flags.indexOf('e')>=0};});}
+  for(var i=0;i<ranks.length;i++)for(var j=0;j<files.length;j++){
+    var rank=ranks[i],file=files[j],sq=file+rank,isLight=(file.charCodeAt(0)-97+rank)%2===0;
+    var cell=document.createElement('div');cell.className='square '+(isLight?'light':'dark');cell.dataset.square=sq;
+    if(lm&&(lm.from===sq||lm.to===sq))cell.classList.add('last-move');
+    if(selected===sq)cell.classList.add('selected');
+    if(ks===sq)cell.classList.add('in-check');
+    var piece=chess.get(sq);
+    if(piece){var key=piece.color+piece.type.toUpperCase();var img=document.createElement('img');img.className='piece';img.src=pieceImageURL(key);img.alt=key;img.draggable=false;img.onerror=(function(k,c){return function(){var fb=document.createElement('div');fb.className='piece-text '+c;fb.textContent=PIECES[k];this.replaceWith(fb);};})(key,piece.color);cell.appendChild(img);}
+    for(var k=0;k<lt.length;k++){if(lt[k].to===sq){var mk=document.createElement('div');mk.className=lt[k].captured?'legal-capture':'legal-move';cell.appendChild(mk);break;}}
+    if(j===0){var rc=document.createElement('span');rc.className='coord rank';rc.textContent=rank;cell.appendChild(rc);}
+    $board.appendChild(cell);
+  }
+  var fr=document.getElementById('filesRow');fr.innerHTML='';files.forEach(function(f){var s=document.createElement('span');s.textContent=f;fr.appendChild(s);});
+}
+function renderInfo(){
+  $turn.textContent=chess.turn()==='w'?'White':'Black';$fen.textContent=chess.fen();
+  var st='',cl='status';
+  if(chess.in_checkmate()){st='Checkmate · '+(chess.turn()==='w'?'Black':'White')+' wins';cl+=' mate';}
+  else if(chess.in_stalemate()){st='Stalemate';cl+=' draw';}
+  else if(chess.in_threefold_repetition()){st='Threefold repetition';cl+=' draw';}
+  else if(chess.insufficient_material()){st='Insufficient material';cl+=' draw';}
+  else if(chess.in_draw()){st='Draw';cl+=' draw';}
+  else if(chess.in_check()){st='Check';cl+=' check';}
+  $status.textContent=st;$status.className=cl;
+  $moveCount.textContent=historyMoves.length+(historyMoves.length===1?' ply':' plies');
+}
+function renderMoves(){
+  $moves.innerHTML='';
+  if(!historyMoves.length){var e=document.createElement('div');e.className='moves-empty';e.textContent='No moves yet.';$moves.appendChild(e);return;}
+  var start=document.createElement('div');start.className='move start'+(viewIndex===0?' current':'');start.textContent='(starting position)';start.onclick=function(){goTo(0);};$moves.appendChild(start);
+  for(var i=0;i<historyMoves.length;i+=2){
+    var row=document.createElement('div');row.className='move-row';
+    var num=document.createElement('div');num.className='num';num.textContent=(i/2+1)+'.';row.appendChild(num);
+    var w=document.createElement('div');w.className='move'+(viewIndex===i+1?' current':'');w.textContent=historyMoves[i].san;(function(idx){w.onclick=function(){goTo(idx);};})(i+1);row.appendChild(w);
+    if(historyMoves[i+1]){var b=document.createElement('div');b.className='move'+(viewIndex===i+2?' current':'');b.textContent=historyMoves[i+1].san;(function(idx){b.onclick=function(){goTo(idx);};})(i+2);row.appendChild(b);}else row.appendChild(document.createElement('div'));
+    $moves.appendChild(row);
+  }
+  var cur=$moves.querySelector('.move.current:not(.start)');
+  if(cur){var cR=cur.getBoundingClientRect(),mR=$moves.getBoundingClientRect();if(cR.top<mR.top)$moves.scrollTop-=(mR.top-cR.top)+4;else if(cR.bottom>mR.bottom)$moves.scrollTop+=(cR.bottom-mR.bottom)+4;}
+}
+
+// ── Annotation rendering ──────────────────────────────────────────────────────
+var currentStudyNotes=[];// set when loading an opening study
+function renderAnnotation(){
+  if(!openingStudyState.active||!currentStudyNotes.length){$opAnnotation.classList.remove('show');return;}
+  if(viewIndex===0){
+    $opAnnotation.classList.add('show');
+    $opAnnMove.textContent='Opening Study';
+    $opAnnText.textContent='Press ▶ to step through the moves and learn the ideas behind each one.';
+    return;
+  }
+  var note=currentStudyNotes[viewIndex-1];
+  if(!note){$opAnnotation.classList.remove('show');return;}
+  $opAnnotation.classList.add('show');
+  $opAnnMove.textContent=note.label;
+  $opAnnText.textContent=note.note;
+}
+
+function renderAll(){
+  var sy=window.scrollY;clearHintArrow();hintRequestId++;
+  renderBoard();renderInfo();renderMoves();renderCaptured();renderAnnotation();
+  if(Math.abs(window.scrollY-sy)>1)window.scrollTo(window.scrollX,sy);
+  if(hintEnabled)computeHintMove();
+}
+
+function goTo(idx){if(idx<0)idx=0;if(idx>historyMoves.length)idx=historyMoves.length;cancelEngine();selected=null;rebuildViewToIndex(idx);renderAll();}
+
+function attemptMove(from,to){
+  if(!isAtTip()){fullGame=new Chess();for(var i=0;i<viewIndex;i++)fullGame.move({from:historyMoves[i].from,to:historyMoves[i].to,promotion:historyMoves[i].promotion});syncFullFromHistory();}
+  var piece=chess.get(from);
+  var isPromo=piece&&piece.type==='p'&&((piece.color==='w'&&to[1]==='8')||(piece.color==='b'&&to[1]==='1'));
+  if(isPromo){var test=new Chess(chess.fen());if(!test.move({from:from,to:to,promotion:'q'}))return false;pendingPromotion={from:from,to:to,color:piece.color};showPromotion(piece.color);return true;}
+  if(quizState.active){var qo=quizMoveAttempt(from,to,null);if(!qo)return false;chess.move({from:from,to:to});fullGame.move({from:from,to:to});syncFullFromHistory();viewIndex=historyMoves.length;selected=null;renderAll();return true;}
+  if(puzzleState.active&&puzzleState.current){var po=puzzleMoveAttempt(from,to,null);if(!po)return false;chess.move({from:from,to:to});fullGame.move({from:from,to:to});syncFullFromHistory();viewIndex=historyMoves.length;selected=null;renderAll();return true;}
+  var result=chess.move({from:from,to:to});if(!result)return false;fullGame.move({from:from,to:to});syncFullFromHistory();viewIndex=historyMoves.length;selected=null;renderAll();maybeEngineMove();return true;
+}
+function showPromotion(color){
+  $promoPieces.innerHTML='';
+  ['q','r','b','n'].forEach(function(t){var key=color+t.toUpperCase();var div=document.createElement('div');div.className='promo-piece';var img=document.createElement('img');img.src=pieceImageURL(key);img.alt=key;img.draggable=false;img.style.cssText='width:54px;height:54px;object-fit:contain;';img.onerror=function(){var fb=document.createElement('span');fb.className='piece-text '+color;fb.textContent=PIECES[key];fb.style.fontSize='44px';this.replaceWith(fb);};div.appendChild(img);div.onclick=function(){completePromotion(t);};$promoPieces.appendChild(div);});
+  $promoModal.classList.add('show');
+}
+function completePromotion(piece){if(!pendingPromotion)return;var p=pendingPromotion;pendingPromotion=null;$promoModal.classList.remove('show');var r=chess.move({from:p.from,to:p.to,promotion:piece});if(!r)return;fullGame.move({from:p.from,to:p.to,promotion:piece});syncFullFromHistory();viewIndex=historyMoves.length;selected=null;renderAll();maybeEngineMove();}
+
+// Drag & drop
+var dragState=null,boardRect=null,dragJustEnded=false;
+function updateBoardRect(){boardRect=$board.getBoundingClientRect();}
+function getSquareFromPointer(px,py){if(!boardRect)updateBoardRect();var x=px-boardRect.left,y=py-boardRect.top,bs=Math.min(boardRect.width,boardRect.height),sz=bs/8;var f=Math.floor(x/sz),r=Math.floor(y/sz);if(f<0||f>7||r<0||r>7)return null;if(flipped){f=7-f;r=7-r;}return String.fromCharCode(97+f)+(8-r);}
+$board.addEventListener('pointerdown',function(e){
+  if(engineThinking)return;if(engineEnabled&&chess.turn()!==humanColor&&isAtTip())return;if(e.button!==0)return;
+  var sq=getSquareFromPointer(e.clientX,e.clientY);if(!sq)return;var piece=chess.get(sq);if(!piece||piece.color!==chess.turn())return;
+  updateBoardRect();var key=piece.color+piece.type.toUpperCase();var ghost=document.createElement('div');ghost.className='drag-ghost';var gi=document.createElement('img');gi.src=pieceImageURL(key);gi.alt=key;gi.draggable=false;ghost.appendChild(gi);document.body.appendChild(ghost);
+  dragState={sq:sq,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,ghost:ghost,moved:false};e.target.setPointerCapture(e.pointerId);selected=sq;renderBoard();
+});
+document.addEventListener('pointermove',function(e){if(!dragState||dragState.pointerId!==e.pointerId)return;var dx=e.clientX-dragState.startX,dy=e.clientY-dragState.startY;if(Math.sqrt(dx*dx+dy*dy)>10){dragState.moved=true;dragState.ghost.style.left=(e.clientX-30)+'px';dragState.ghost.style.top=(e.clientY-30)+'px';}});
+document.addEventListener('pointerup',function(e){
+  if(!dragState||dragState.pointerId!==e.pointerId)return;
+  var ghost=dragState.ghost,fromSq=dragState.sq,moved=dragState.moved;dragState=null;
+  if(ghost&&ghost.parentNode)ghost.parentNode.removeChild(ghost);
+  if(!moved){selected=selected===fromSq?null:fromSq;renderBoard();return;}
+  dragJustEnded=true;setTimeout(function(){dragJustEnded=false;},50);
+  var toSq=getSquareFromPointer(e.clientX,e.clientY);
+  if(!toSq){selected=null;renderBoard();return;}
+  if(!attemptMove(fromSq,toSq)){selected=null;renderBoard();}
+});
+$board.addEventListener('click',function(e){
+  if(engineThinking)return;if(engineEnabled&&chess.turn()!==humanColor&&isAtTip())return;if(dragJustEnded)return;
+  var cell=e.target.closest('.square');if(!cell)return;var sq=cell.dataset.square;if(!sq)return;
+  if(selected){
+    if(selected===sq){selected=null;renderBoard();return;}
+    var moved=attemptMove(selected,sq);if(moved)return;
+    var piece=chess.get(sq);if(piece&&piece.color===chess.turn()){selected=sq;renderBoard();}else{selected=null;renderBoard();}
+  }else{var piece=chess.get(sq);if(piece&&piece.color===chess.turn()){selected=sq;renderBoard();}}
+});
+
+// Controls
+document.getElementById('btnFlip').onclick=function(){flipped=!flipped;renderBoard();if(hintEnabled)computeHintMove();};
+document.getElementById('btnReset').onclick=function(){if(historyMoves.length>0&&!confirm('Reset board?'))return;cancelEngine();chess=new Chess();fullGame=new Chess();historyMoves=[];viewIndex=0;selected=null;exitOpeningStudy();exitQuizMode();renderAll();maybeEngineMove();};
+document.getElementById('btnUndo').onclick=function(){if(!historyMoves.length)return;cancelEngine();if(!isAtTip()){fullGame=new Chess();for(var i=0;i<viewIndex;i++)fullGame.move({from:historyMoves[i].from,to:historyMoves[i].to,promotion:historyMoves[i].promotion});}fullGame.undo();if(engineEnabled&&fullGame.history().length>0){var th=fullGame.history({verbose:true});if(th.length>0){var lt=th[th.length-1].color,nt=lt==='w'?'b':'w';if(nt!==humanColor)fullGame.undo();}}syncFullFromHistory();viewIndex=historyMoves.length;rebuildViewToIndex(viewIndex);selected=null;renderAll();};
+document.getElementById('btnFirst').onclick=function(){goTo(0);};
+document.getElementById('btnPrev').onclick=function(){goTo(viewIndex-1);};
+document.getElementById('btnNext').onclick=function(){goTo(viewIndex+1);};
+document.getElementById('btnLast').onclick=function(){goTo(historyMoves.length);};
+document.getElementById('btnLoadPgn').onclick=function(){loadPgnFromTextarea(false);};
+function loadPgnFromTextarea(silent){var text=$pgn.value.trim();if(!text){if(!silent)showToast('PGN is empty','error');return false;}var test=new Chess();var ok=test.load_pgn(text,{sloppy:true});if(!ok){if(!silent)showToast('Invalid PGN','error');return false;}cancelEngine();fullGame=test;syncFullFromHistory();viewIndex=historyMoves.length;rebuildViewToIndex(viewIndex);selected=null;renderAll();showToast('Loaded '+historyMoves.length+' plies');return true;}
+$pgn.addEventListener('paste',function(){setTimeout(function(){loadPgnFromTextarea(true);},0);});
+document.getElementById('btnExportPgn').onclick=function(){$pgn.value=fullGame.pgn({max_width:12,newline_char:'\n'});showToast('Exported');};
+document.getElementById('btnCopyPgn').onclick=function(){var text=$pgn.value||fullGame.pgn({max_width:12,newline_char:'\n'});if(!text){showToast('Nothing to copy','error');return;}copyToClipboard(text);showToast('Copied PGN');};
+document.getElementById('btnClearPgn').onclick=function(){$pgn.value='';$pgn.focus();};
+document.getElementById('copyFen').onclick=function(){copyToClipboard(chess.fen());showToast('Copied FEN');};
+function copyToClipboard(text){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).catch(fb);}else fb();function fb(){var ta=document.createElement('textarea');ta.value=text;ta.style.cssText='position:fixed;opacity:0;';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(e){}document.body.removeChild(ta);}}
+document.addEventListener('keydown',function(e){if(e.target&&(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT'))return;if(e.key==='ArrowLeft'){goTo(viewIndex-1);e.preventDefault();}if(e.key==='ArrowRight'){goTo(viewIndex+1);e.preventDefault();}if(e.key==='ArrowUp'){goTo(0);e.preventDefault();}if(e.key==='ArrowDown'){goTo(historyMoves.length);e.preventDefault();}if(e.key==='f'||e.key==='F'){flipped=!flipped;renderBoard();if(hintEnabled)computeHintMove();}});
+$promoModal.addEventListener('click',function(e){if(e.target===$promoModal){pendingPromotion=null;$promoModal.classList.remove('show');selected=null;renderBoard();}});
+$engineToggle.onclick=function(){engineEnabled=!engineEnabled;$engineToggle.classList.toggle('on',engineEnabled);$engineToggle.textContent=engineEnabled?'On':'Off';if(!engineEnabled)cancelEngine();else maybeEngineMove();};
+$hintToggle.onclick=function(){hintEnabled=!hintEnabled;$hintToggle.classList.toggle('on',hintEnabled);$hintToggle.textContent=hintEnabled?'On':'Off';if(hintEnabled)computeHintMove();else clearHintArrow();};
+document.getElementById('colorSeg').addEventListener('click',function(e){var btn=e.target.closest('.seg-btn');if(!btn)return;humanColor=btn.dataset.color;this.querySelectorAll('.seg-btn').forEach(function(b){b.classList.remove('active');});btn.classList.add('active');if(engineEnabled)maybeEngineMove();});
+document.getElementById('depthSeg').addEventListener('click',function(e){var btn=e.target.closest('.seg-btn');if(!btn)return;engineDepth=parseInt(btn.dataset.depth,10);this.querySelectorAll('.seg-btn').forEach(function(b){b.classList.remove('active');});btn.classList.add('active');});
+
+// Generate
+var GAME_LIBRARY=['1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 a6 6.Bg5 e6 7.f4 Nbd7 8.Qf3 Qc7 9.O-O-O b5 10.Bxb5 axb5 11.Ndxb5 Qb8 12.Nxd6+ Bxd6 13.e5 Bc5 14.exf6 O-O 15.fxg7 Kxg7 16.Bxf6+ Kg8 17.Rhe1 Qb6 18.Re6 Rxf6 19.Rxf6 Bb7 20.Qe4 Qc7','1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.O-O Be7 6.Re1 b5 7.Bb3 d6 8.c3 O-O 9.h3 Nb8 10.d4 Nbd7 11.Nbd2 Bb7 12.Bc2 Re8 13.Nf1 Bf8 14.Ng3 g6 15.d5 c6 16.b4 Qc7 17.dxc6 Bxc6 18.c4 bxc4 19.Bxc4 Nb6 20.Bb3 Bg7','1.d4 d5 2.c4 e6 3.Nc3 Nf6 4.Bg5 Be7 5.e3 O-O 6.Nf3 Nbd7 7.Rc1 c6 8.Bd3 dxc4 9.Bxc4 Nd5 10.Bxe7 Qxe7 11.O-O Nxc3 12.Rxc3 e5 13.dxe5 Nxe5 14.Nxe5 Qxe5 15.Qb3 Qe7 16.Rfc1 Be6 17.Bxe6 Qxe6 18.Qxe6 fxe6 19.Rxc6 Rxf2 20.Kxf2 Rd8','1.d4 Nf6 2.c4 g6 3.Nc3 Bg7 4.e4 d6 5.Nf3 O-O 6.Be2 e5 7.O-O Nc6 8.d5 Ne7 9.Ne1 Nd7 10.Nd3 f5 11.Bd2 Nf6 12.f3 f4 13.c5 g5 14.cxd6 cxd6 15.Nb5 Ng6 16.Nbc7 Rb8 17.b4 Rf7 18.Rb1 Bf8 19.b5 g4 20.b6 axb6'];
+function generatePosition(tm){var tp=tm*2,sh=GAME_LIBRARY.slice().sort(function(){return Math.random()-0.5;});for(var i=0;i<sh.length;i++){var test=new Chess();if(!test.load_pgn(sh[i],{sloppy:true}))continue;var hist=test.history({verbose:true});if(hist.length<tp)continue;cancelEngine();exitOpeningStudy();exitQuizMode();fullGame=new Chess();for(var j=0;j<tp&&j<hist.length;j++)fullGame.move({from:hist[j].from,to:hist[j].to,promotion:hist[j].promotion});syncFullFromHistory();viewIndex=historyMoves.length;rebuildViewToIndex(viewIndex);selected=null;$pgn.value='';renderAll();if(engineEnabled)maybeEngineMove();var lb={4:'Opening',10:'Middle Game',20:'End Game'};showToast((lb[tm]||'Position')+' generated');return;}showToast('No game found','error');}
+document.getElementById('genOpening').onclick=function(){generatePosition(4);};
+document.getElementById('genMiddle').onclick=function(){generatePosition(10);};
+document.getElementById('genEndgame').onclick=function(){generatePosition(20);};
+
+// Captured pieces
+var PV2={p:1,n:3,b:3,r:5,q:9,k:0};
+var PS2={wK:'\u2654',wQ:'\u2655',wR:'\u2656',wB:'\u2657',wN:'\u2658',wP:'\u2659',bK:'\u265A',bQ:'\u265B',bR:'\u265C',bB:'\u265D',bN:'\u265E',bP:'\u265F'};
+var $wcp=document.getElementById('whiteCapturedPieces'),$bcp=document.getElementById('blackCapturedPieces'),$wa=document.getElementById('whiteAdv'),$ba=document.getElementById('blackAdv');
+function renderCaptured(){var hist=historyMoves.slice(0,viewIndex),wc=[],bc=[];for(var i=0;i<hist.length;i++){var m=hist[i];if(m.captured){if(m.color==='w')wc.push(m.captured);else bc.push(m.captured);}}wc.sort(function(a,b){return PV2[b]-PV2[a];});bc.sort(function(a,b){return PV2[b]-PV2[a];});var ws=wc.reduce(function(s,p){return s+PV2[p];},0),bs2=bc.reduce(function(s,p){return s+PV2[p];},0),diff=ws-bs2;$wcp.innerHTML='';wc.forEach(function(p){var sp=document.createElement('span');sp.className='captured-piece b';sp.textContent=PS2['b'+p.toUpperCase()];$wcp.appendChild(sp);});$wa.textContent=diff>0?'+'+diff:'';$bcp.innerHTML='';bc.forEach(function(p){var sp=document.createElement('span');sp.className='captured-piece w';sp.textContent=PS2['w'+p.toUpperCase()];$bcp.appendChild(sp);});$ba.textContent=diff<0?'+'+Math.abs(diff):'';}
+
+// ── OPENINGS PANEL ────────────────────────────────────────────────────────────
+var openingStudyState={active:false,name:''};
+var $opList=document.getElementById('opList');
+var activeVarItem=null;
+
+function renderOpList(color){
+  $opList.innerHTML='';
+  OPENINGS[color].forEach(function(op,oi){
+    var group=document.createElement('div');
+    var item=document.createElement('div');item.className='op-item';
+    item.innerHTML='<div class="op-item-name">'+op.name+'</div><div class="op-item-sub">'+op.variations.length+' variations</div>';
+    var vars=document.createElement('div');vars.className='op-vars';
+    op.variations.forEach(function(v,vi){
+      var vItem=document.createElement('div');vItem.className='op-var';
+      vItem.innerHTML='<div class="op-var-name">'+v.name+'</div><div class="op-var-moves">'+v.moves.split(' ').slice(0,6).join(' ')+'…</div>';
+      vItem.onclick=function(e){e.stopPropagation();loadOpeningVariation(color,oi,vi,vItem);};
+      vars.appendChild(vItem);
+    });
+    item.onclick=function(){var isOpen=vars.classList.contains('open');$opList.querySelectorAll('.op-vars').forEach(function(v){v.classList.remove('open');});$opList.querySelectorAll('.op-item').forEach(function(i){i.classList.remove('active');});if(!isOpen){vars.classList.add('open');item.classList.add('active');}};
+    group.appendChild(item);group.appendChild(vars);$opList.appendChild(group);
+  });
+}
+function loadOpeningVariation(color,oi,vi,vItemEl){
+  var op=OPENINGS[color][oi],v=op.variations[vi];
+  var test=new Chess();if(!test.load_pgn(v.moves,{sloppy:true})){showToast('Could not load opening','error');return;}
+  cancelEngine();exitQuizMode();fullGame=test;syncFullFromHistory();rebuildViewToIndex(0);viewIndex=0;selected=null;$pgn.value='';
+  if(activeVarItem)activeVarItem.classList.remove('active');activeVarItem=vItemEl;vItemEl.classList.add('active');
+  openingStudyState.active=true;openingStudyState.name=op.name+' — '+v.name;
+  currentStudyNotes=v.notes||[];
+  $opStudyBar.classList.add('show');$opStudyName.textContent=openingStudyState.name;
+  flipped=(color==='black');renderAll();showToast('Loaded: '+v.name);
+}
+function exitOpeningStudy(){
+  openingStudyState.active=false;openingStudyState.name='';currentStudyNotes=[];
+  $opStudyBar.classList.remove('show');$opAnnotation.classList.remove('show');
+  if(activeVarItem){activeVarItem.classList.remove('active');activeVarItem=null;}
+  $opList.querySelectorAll('.op-item').forEach(function(i){i.classList.remove('active');});
+  $opList.querySelectorAll('.op-vars').forEach(function(v){v.classList.remove('open');});
+}
+document.getElementById('opTabWhite').onclick=function(){this.classList.add('active');document.getElementById('opTabBlack').classList.remove('active');renderOpList('white');};
+document.getElementById('opTabBlack').onclick=function(){this.classList.add('active');document.getElementById('opTabWhite').classList.remove('active');renderOpList('black');};
+
+// ── QUIZ ──────────────────────────────────────────────────────────────────────
+var quizState={active:false,opening:null,solutionMoves:[],moveIdx:0,hintShown:false,solutionShown:false,correct:false};
+
+function showQuizFeedback(msg,kind){
+  if(!msg){$quizFeedback.className='quiz-feedback';return;}
+  $quizFeedback.textContent=msg;$quizFeedback.className='quiz-feedback show '+kind;
+}
+function setQuizEndButtons(show){
+  $btnQuizRetry.style.display=show?'':'none';
+  $btnQuizNext.style.display=show?'':'none';
+}
+
+function startQuiz(pickIdx){
+  var pick;
+  if(pickIdx==='random'||pickIdx===undefined){pick=ALL_OPENINGS_FLAT[Math.floor(Math.random()*ALL_OPENINGS_FLAT.length)];}
+  else{pick=ALL_OPENINGS_FLAT[parseInt(pickIdx,10)];}
+  if(!pick){showToast('Opening not found','error');return;}
+  var test=new Chess();if(!test.load_pgn(pick.moves,{sloppy:true})){showToast('Quiz load error','error');return;}
+  var hist=test.history({verbose:true});if(!hist.length){showToast('No moves in opening','error');return;}
+  cancelEngine();exitOpeningStudy();
+  chess=new Chess();fullGame=new Chess();historyMoves=[];viewIndex=0;selected=null;flipped=(pick.color==='black');
+  quizState.active=true;quizState.opening=pick;quizState.solutionMoves=hist;quizState.moveIdx=0;quizState.hintShown=false;quizState.solutionShown=false;quizState.correct=false;
+  $quizActiveBar.classList.add('show');
+  $quizBarTitle.textContent=pick.openingName+' — '+pick.varName;
+  $quizBarSub.textContent=(pick.color==='white'?'You play White.':'You play Black.')+' Make the correct opening moves!';
+  showQuizFeedback('','');setQuizEndButtons(false);
+  renderAll();showToast('Quiz: '+pick.varName);
+}
+
+function quizMoveAttempt(from,to){
+  if(!quizState.active)return false;
+  var expected=quizState.solutionMoves[quizState.moveIdx];if(!expected)return false;
+  if(expected.from!==from||expected.to!==to){showQuizFeedback('✗  Wrong move — try again!','wrong');return false;}
+  quizState.moveIdx++;var total=quizState.solutionMoves.length;
+  if(quizState.moveIdx>=total){
+    showQuizFeedback('🎉  Perfect! You played the '+quizState.opening.varName+' correctly!','correct');
+    quizState.correct=true;quizState.active=false;setQuizEndButtons(true);return true;
+  }
+  showQuizFeedback('✓  Correct! Keep going…','correct');
+  var next=quizState.solutionMoves[quizState.moveIdx],hc=quizState.opening.color==='white'?'w':'b';
+  if(next&&next.color!==hc){
+    setTimeout(function(){
+      if(!quizState.active)return;
+      chess.move({from:next.from,to:next.to,promotion:next.promotion});
+      fullGame.move({from:next.from,to:next.to,promotion:next.promotion});
+      syncFullFromHistory();viewIndex=historyMoves.length;quizState.moveIdx++;
+      if(quizState.moveIdx>=quizState.solutionMoves.length){
+        showQuizFeedback('🎉  Perfect! You played the '+quizState.opening.varName+' correctly!','correct');
+        quizState.correct=true;quizState.active=false;setQuizEndButtons(true);
+      }else showQuizFeedback('Your turn!','info');
+      renderAll();
+    },500);
+  }
+  return true;
+}
+
+document.getElementById('btnQuizHint').onclick=function(){
+  if(!quizState.active)return;var e=quizState.solutionMoves[quizState.moveIdx];if(!e)return;
+  selected=e.from;quizState.hintShown=true;renderBoard();showQuizFeedback('Hint: move the highlighted piece','info');
+};
+document.getElementById('btnQuizSolve').onclick=function(){
+  if(!quizState.active)return;
+  for(var i=quizState.moveIdx;i<quizState.solutionMoves.length;i++){var m=quizState.solutionMoves[i];chess.move({from:m.from,to:m.to,promotion:m.promotion});fullGame.move({from:m.from,to:m.to,promotion:m.promotion});}
+  syncFullFromHistory();viewIndex=historyMoves.length;quizState.moveIdx=quizState.solutionMoves.length;quizState.solutionShown=true;selected=null;renderAll();
+  showQuizFeedback('Solution shown — analyze freely!','info');setQuizEndButtons(true);
+  quizState.active=false;
+};
+document.getElementById('btnQuizExit').onclick=function(){exitQuizMode();};
+$btnQuizRetry.onclick=function(){var pick=quizState.opening;if(!pick)return;startQuiz(ALL_OPENINGS_FLAT.indexOf(pick));};
+$btnQuizNext.onclick=function(){startQuiz('random');};
+
+function exitQuizMode(){quizState.active=false;quizState.opening=null;$quizActiveBar.classList.remove('show');showQuizFeedback('','');setQuizEndButtons(false);}
+document.getElementById('btnStartQuiz').onclick=function(){startQuiz($quizSelect.value);};
+
+// ── PUZZLES ───────────────────────────────────────────────────────────────────
+var PUZZLES=[
+  {id:1,fen:"7k/8/6QK/8/8/8/8/8 w - - 0 1",moves:["g6g8"],theme:"endgame",type:"Queen Mate",diff:1,title:"Queen Strikes",desc:"White to move. Deliver checkmate!"},
+  {id:2,fen:"k7/8/KQ6/8/8/8/8/8 w - - 0 1",moves:["b6b8"],theme:"endgame",type:"Queen Mate",diff:1,title:"Corner Checkmate",desc:"The queen finds the perfect square."},
+  {id:3,fen:"1k6/8/1KQ5/8/8/8/8/8 w - - 0 1",moves:["c6a8"],theme:"endgame",type:"Queen Mate",diff:1,title:"Diagonal Finish",desc:"White to move. The queen strikes diagonally!"},
+  {id:4,fen:"8/k7/2Q5/K7/8/8/8/8 w - - 0 1",moves:["c6b7"],theme:"endgame",type:"Queen Mate",diff:1,title:"Driving the King",desc:"Checkmate the cornered king."},
+  {id:5,fen:"8/8/8/8/8/k7/8/KQ6 w - - 0 1",moves:["b1b3"],theme:"endgame",type:"Queen Mate",diff:1,title:"Queen's Final Move",desc:"White to move and mate."},
+  {id:6,fen:"8/8/8/8/8/k7/2q5/K7 b - - 0 1",moves:["c2b1"],theme:"endgame",type:"Queen Mate",diff:1,title:"Black Queen Mates",desc:"Black to move. Finish the game!"},
+  {id:7,fen:"8/8/8/8/8/kq6/8/K7 b - - 0 1",moves:["b3b1"],theme:"endgame",type:"Queen Mate",diff:1,title:"Queen to the Edge",desc:"Black to move. Find the mating square."},
+  {id:8,fen:"7k/8/6K1/8/8/8/8/R7 w - - 0 1",moves:["a1a8"],theme:"endgame",type:"Rook Mate",diff:1,title:"Rook Delivers",desc:"White to move. The rook ends it all!"},
+  {id:9,fen:"k7/8/KR6/8/8/8/8/8 w - - 0 1",moves:["b6b8"],theme:"endgame",type:"Rook Mate",diff:1,title:"Back Rank Rook",desc:"White to move. Drive the rook home."},
+  {id:10,fen:"k7/R7/8/8/8/8/8/KR6 w - - 0 1",moves:["b1b8"],theme:"endgame",type:"Rook Mate",diff:1,title:"Two Rooks Finish",desc:"White to move. The two rooks coordinate!"},
+  {id:11,fen:"k7/2R5/1K6/8/8/8/8/8 w - - 0 1",moves:["c7c8"],theme:"endgame",type:"Rook Mate",diff:1,title:"Rook to the Back Rank",desc:"Force the checkmate."},
+  {id:12,fen:"8/6R1/8/8/8/6K1/8/7k w - - 0 1",moves:["g7g1"],theme:"endgame",type:"Rook Mate",diff:1,title:"Rook Swings Down",desc:"The rook completes the job."},
+  {id:13,fen:"6k1/5ppp/4R3/8/8/8/8/7K w - - 0 1",moves:["e6e8"],theme:"endgame",type:"Back Rank",diff:1,title:"Back Rank Justice",desc:"Exploit the locked king!"},
+  {id:14,fen:"6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",moves:["d1d8"],theme:"endgame",type:"Back Rank",diff:1,title:"Rook Rolls In",desc:"The back rank is weak!"},
+  {id:15,fen:"8/P7/8/8/8/8/8/k1K5 w - - 0 1",moves:["a7a8q"],theme:"endgame",type:"Promotion",diff:1,title:"Queen the Pawn!",desc:"Promote to deliver checkmate!"},
+  {id:16,fen:"8/8/8/8/8/k7/2p5/1K6 b - - 0 1",moves:["c2c1q"],theme:"endgame",type:"Promotion",diff:1,title:"Black Promotes",desc:"Black to move. Promote to win!"},
+  {id:17,fen:"8/8/8/8/8/5k2/5p2/4K3 b - - 0 1",moves:["f2f1q"],theme:"endgame",type:"Promotion",diff:1,title:"Pawn Power",desc:"Black to move. Promote the pawn!"},
+  {id:18,fen:"8/8/8/8/8/2k5/2p5/K7 b - - 0 1",moves:["c2c1q"],theme:"endgame",type:"Promotion",diff:2,title:"Queening Under Pressure",desc:"The pawn must promote!"},
+  {id:19,fen:"8/8/3k4/3P4/3K4/8/8/8 w - - 0 1",moves:["d5d6"],theme:"endgame",type:"King & Pawn",diff:2,title:"Key Square",desc:"Advance the pawn to win!"},
+  {id:20,fen:"8/8/8/1k6/3P4/3K4/8/8 w - - 0 1",moves:["d3c4"],theme:"endgame",type:"King & Pawn",diff:2,title:"Shoulder the King",desc:"Claim the key square!"},
+  {id:21,fen:"r1k5/8/8/3N4/8/8/8/1K6 w - - 0 1",moves:["d5b6"],theme:"middlegame",type:"Knight Fork",diff:1,title:"Royal Fork",desc:"Find the knight fork!"},
+  {id:22,fen:"r3k3/8/8/3N4/8/8/8/1K6 w - - 0 1",moves:["d5c7"],theme:"middlegame",type:"Knight Fork",diff:1,title:"Fork the King & Rook",desc:"The knight forks both!"},
+  {id:23,fen:"5k1r/8/8/4N3/8/8/8/1K6 w - - 0 1",moves:["e5g6"],theme:"middlegame",type:"Knight Fork",diff:1,title:"Knight's Leap",desc:"Fork king and rook!"},
+  {id:24,fen:"3k3r/8/8/4N3/8/8/8/4K3 w - - 0 1",moves:["e5f7"],theme:"middlegame",type:"Knight Fork",diff:1,title:"Knight Dominates",desc:"Find the fork!"},
+  {id:25,fen:"r2k4/8/8/3N4/8/8/8/3K4 w - - 0 1",moves:["d5b6"],theme:"middlegame",type:"Knight Fork",diff:1,title:"Fork Again",desc:"The knight finds both targets!"},
+  {id:26,fen:"6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",moves:["d1d8"],theme:"middlegame",type:"Back Rank",diff:1,title:"Back Rank Blast",desc:"The back rank is exposed!"},
+  {id:27,fen:"6k1/ppp2ppp/8/8/8/8/PPP2PPP/3R2K1 w - - 0 1",moves:["d1d8"],theme:"middlegame",type:"Back Rank",diff:1,title:"Rook Crashes In",desc:"Exploit the weak back rank!"},
+  {id:28,fen:"6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1",moves:["d1d8"],theme:"middlegame",type:"Back Rank",diff:1,title:"Queen Delivers",desc:"The queen finds the back rank!"},
+  {id:29,fen:"3k4/3n4/8/8/8/8/8/3RK3 w - - 0 1",moves:["d1d7"],theme:"middlegame",type:"Pin",diff:1,title:"Pinned Knight",desc:"Exploit the pin to win material!"},
+  {id:30,fen:"8/3k4/3n4/8/8/8/8/3R1K2 w - - 0 1",moves:["d1d6"],theme:"middlegame",type:"Pin",diff:2,title:"Pin & Win",desc:"Create a deadly pin!"},
+  {id:31,fen:"8/2k5/8/4n3/8/6B1/8/6K1 w - - 0 1",moves:["g3e5"],theme:"middlegame",type:"Pin",diff:1,title:"Bishop Pins Knight",desc:"The bishop creates a pin!"},
+  {id:32,fen:"8/8/3k4/3N4/8/8/8/3R1K2 w - - 0 1",moves:["d5f6"],theme:"middlegame",type:"Discovered",diff:2,title:"Discovered Check",desc:"Move the knight to reveal a check!"},
+  {id:33,fen:"r3k2r/8/8/3N4/8/8/8/R3K3 w - - 0 1",moves:["d5c7"],theme:"middlegame",type:"Knight Fork",diff:2,title:"Fork King & Rook",desc:"The knight has a big move!"},
+  {id:34,fen:"r4rk1/5ppp/8/8/8/8/5PPP/R4RK1 w - - 0 1",moves:["a1a8"],theme:"middlegame",type:"Back Rank",diff:2,title:"Rook Infiltrates",desc:"Penetrate with the rook!"},
+  {id:35,fen:"6k1/5ppp/8/4r3/8/8/5PPP/3R2K1 w - - 0 1",moves:["d1d8"],theme:"middlegame",type:"Back Rank",diff:2,title:"Trade & Mate",desc:"The rook trade leads to mate!"},
+  {id:36,fen:"3rk3/3ppp2/8/8/8/8/3PPP2/3RK3 w - - 0 1",moves:["d1d8"],theme:"middlegame",type:"Back Rank",diff:2,title:"Symmetric Strike",desc:"Strike down the d-file!"},
+  {id:37,fen:"2r3k1/5ppp/8/8/8/8/5PPP/2R3K1 w - - 0 1",moves:["c1c8"],theme:"middlegame",type:"Back Rank",diff:2,title:"C-File Checkmate",desc:"The c-file opens up!"},
+  {id:38,fen:"4r1k1/5ppp/8/8/8/8/5PPP/3RR1K1 w - - 0 1",moves:["d1d8"],theme:"middlegame",type:"Back Rank",diff:2,title:"Double Rook Power",desc:"Coordinate the rooks!"},
+  {id:39,fen:"r2r2k1/5ppp/8/8/8/8/5PPP/R2R2K1 w - - 0 1",moves:["d1d8"],theme:"middlegame",type:"Back Rank",diff:3,title:"The Right Rook",desc:"Which rook? The d-file wins!"},
+  {id:40,fen:"2kr4/2p5/8/3N4/8/8/8/2K5 w - - 0 1",moves:["d5b6"],theme:"middlegame",type:"Knight Fork",diff:2,title:"Fork With Check",desc:"The knight forks king and rook!"}
+];
+var puzzleState={active:false,current:null,moveIdx:0,solved:[],filter:'all',filteredPuzzles:[],hintShown:false,solutionShown:false};
+var $psc=document.getElementById('puzzleSolvedCount'),$ppt=document.getElementById('puzzleProgText'),$ppf=document.getElementById('puzzleProgFill'),$pac=document.getElementById('puzzleActiveCard'),$pl=document.getElementById('puzzleList'),$pty=document.getElementById('puzzleType'),$pdi=document.getElementById('puzzleDiff'),$pti=document.getElementById('puzzleTitle'),$pde=document.getElementById('puzzleDesc'),$pf=document.getElementById('puzzleFeedback');
+function getFilteredPuzzles(){var f=puzzleState.filter;return PUZZLES.filter(function(p){return f==='all'||p.theme===f;});}
+function diffStars(d){return d===1?'★☆☆':d===2?'★★☆':'★★★';}
+function renderPuzzleList(){var list=getFilteredPuzzles();puzzleState.filteredPuzzles=list;var total=list.length,solved=list.filter(function(p){return puzzleState.solved.indexOf(p.id)>=0;}).length;$psc.textContent=puzzleState.solved.length+' solved';$ppt.textContent=solved+' / '+total;$ppf.style.width=(total>0?solved/total*100:0)+'%';$pl.innerHTML='';list.forEach(function(p,i){var div=document.createElement('div');var isSolved=puzzleState.solved.indexOf(p.id)>=0;var isActive=puzzleState.current&&puzzleState.current.id===p.id;div.className='puz-item'+(isSolved?' solved':'')+(isActive?' active':'');div.innerHTML='<span class="puz-item-num">'+(isSolved?'✓':(i+1))+'</span><div class="puz-item-info"><div class="puz-item-title">'+p.title+'</div><div class="puz-item-meta">'+p.theme+' · '+p.type+'</div></div><span class="puz-item-stars">'+diffStars(p.diff)+'</span>';div.onclick=function(){startPuzzle(p);};$pl.appendChild(div);});}
+function startPuzzle(p){var test=new Chess();if(!test.load(p.fen)){showToast('Invalid puzzle','error');return;}cancelEngine();exitOpeningStudy();exitQuizMode();puzzleState.active=true;puzzleState.current=p;puzzleState.moveIdx=0;puzzleState.hintShown=false;puzzleState.solutionShown=false;chess=new Chess(p.fen);fullGame=new Chess(p.fen);historyMoves=[];viewIndex=0;selected=null;$pac.style.display='block';$pty.textContent=p.type;$pdi.textContent=diffStars(p.diff);$pti.textContent=p.title;$pde.textContent=p.desc;showPuzzleFeedback('','');renderAll();renderPuzzleList();showToast('Puzzle · '+(chess.turn()==='w'?'White':'Black')+' to move');}
+function showPuzzleFeedback(msg,kind){if(!msg){$pf.className='puzzle-feedback';return;}$pf.textContent=msg;$pf.className='puzzle-feedback show '+kind;}
+function puzzleMoveAttempt(from,to,promotion){if(!puzzleState.active||!puzzleState.current)return false;var p=puzzleState.current,eu=p.moves[puzzleState.moveIdx],au=from+to+(promotion||'');var match=(au===eu)||(from+to===eu.substring(0,4));if(!match){showPuzzleFeedback('✗  Try again!','wrong');return false;}showPuzzleFeedback('✓  Correct!','correct');puzzleState.moveIdx++;if(puzzleState.moveIdx>=p.moves.length){if(puzzleState.solved.indexOf(p.id)<0)puzzleState.solved.push(p.id);showPuzzleFeedback('🎉  Puzzle solved!','correct');renderPuzzleList();return true;}if(puzzleState.moveIdx<p.moves.length){setTimeout(function(){if(!puzzleState.active)return;var ou=p.moves[puzzleState.moveIdx];chess.move({from:ou.substring(0,2),to:ou.substring(2,4),promotion:ou[4]});fullGame.move({from:ou.substring(0,2),to:ou.substring(2,4),promotion:ou[4]});syncFullFromHistory();viewIndex=historyMoves.length;puzzleState.moveIdx++;showPuzzleFeedback('Your turn!','info');renderAll();if(puzzleState.moveIdx>=p.moves.length){if(puzzleState.solved.indexOf(p.id)<0)puzzleState.solved.push(p.id);showPuzzleFeedback('🎉  Puzzle solved!','correct');renderPuzzleList();}},500);}return true;}
+function exitPuzzleMode(){puzzleState.active=false;puzzleState.current=null;$pac.style.display='none';showPuzzleFeedback('','');chess=new Chess();fullGame=new Chess();historyMoves=[];viewIndex=0;selected=null;renderAll();}
+document.querySelectorAll('.puz-tab').forEach(function(btn){btn.addEventListener('click',function(){document.querySelectorAll('.puz-tab').forEach(function(b){b.classList.remove('active');});btn.classList.add('active');puzzleState.filter=btn.dataset.puzFilter;renderPuzzleList();});});
+document.getElementById('btnPuzHint').onclick=function(){if(!puzzleState.active||!puzzleState.current)return;var p=puzzleState.current,uci=p.moves[puzzleState.moveIdx];if(!uci)return;selected=uci.substring(0,2);puzzleState.hintShown=true;renderBoard();showPuzzleFeedback('Hint: move the highlighted piece','info');};
+document.getElementById('btnPuzSolve').onclick=function(){if(!puzzleState.active||!puzzleState.current)return;var p=puzzleState.current;for(var i=puzzleState.moveIdx;i<p.moves.length;i++){var uci=p.moves[i];chess.move({from:uci.substring(0,2),to:uci.substring(2,4),promotion:uci[4]});fullGame.move({from:uci.substring(0,2),to:uci.substring(2,4),promotion:uci[4]});}syncFullFromHistory();viewIndex=historyMoves.length;puzzleState.moveIdx=p.moves.length;puzzleState.solutionShown=true;selected=null;renderAll();showPuzzleFeedback('Solution shown','info');};
+document.getElementById('btnPuzNext').onclick=function(){var list=getFilteredPuzzles();if(!list.length)return;var cur=puzzleState.current,idx=cur?list.findIndex(function(p){return p.id===cur.id;}):-1,next=list[(idx+1)%list.length];startPuzzle(next);};
+document.getElementById('btnPuzExit').onclick=exitPuzzleMode;
+
+// Init
+var currentStudyNotes=[];
+renderOpList('white');
+renderPuzzleList();
+renderAll();
+})();
+</script>
+</body>
+</html>

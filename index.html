@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Harb's Board</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="vendor/chessground/chessground.base.css">
+<link rel="stylesheet" href="css/board.css">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body data-theme="blue" data-pieces="staunty">
+<header>
+  <h1>Harb's <em>Board</em></h1>
+  <span>Chess academy</span>
+</header>
+
+<nav class="tabs" id="nav" role="tablist" aria-label="Sections">
+  <button type="button" role="tab" data-tab="moves">Board</button>
+  <button type="button" role="tab" data-tab="play">Play</button>
+  <button type="button" role="tab" data-tab="puzzles">Puzzles</button>
+  <button type="button" role="tab" data-tab="openings">Openings</button>
+  <button type="button" role="tab" data-tab="repertoire">Repertoire</button>
+  <button type="button" role="tab" data-tab="games">Games</button>
+  <button type="button" role="tab" data-tab="endgames">Endgames</button>
+  <button type="button" role="tab" data-tab="tools">Tools</button>
+  <button type="button" role="tab" data-tab="progress">Progress</button>
+  <button type="button" role="tab" data-tab="more">Settings</button>
+</nav>
+
+<main class="layout">
+  <section class="board-col" aria-label="Chessboard">
+    <div class="player" id="playerTop"><span class="player-name"></span><span class="captured"></span><span class="advantage"></span></div>
+    <div class="board-row">
+      <div class="eval-bar" id="evalBar" hidden aria-hidden="true"></div>
+      <div class="board-box">
+        <div id="board"></div>
+        <div class="promotion" id="promotion" hidden></div>
+      </div>
+    </div>
+    <div class="player" id="playerBottom"><span class="player-name"></span><span class="captured"></span><span class="advantage"></span></div>
+    <div class="statusline"><span id="turn"></span><span class="status" id="status" role="status"></span><button type="button" class="btn small" id="peek" hidden>Peek</button></div>
+    <div class="opening-name" id="opening"></div>
+    <div class="eval-text" id="evalText" hidden></div>
+    <nav class="controls" aria-label="Move navigation">
+      <button type="button" class="btn" id="first" aria-label="First move" title="First move (↑)"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 6l-8 6 8 6z"/></svg></button>
+      <button type="button" class="btn" id="prev" aria-label="Previous move" title="Previous move (←)"><svg viewBox="0 0 24 24"><path d="M16 5l-9 7 9 7z"/></svg></button>
+      <button type="button" class="btn" id="next" aria-label="Next move" title="Next move (→)"><svg viewBox="0 0 24 24"><path d="M8 5l9 7-9 7z"/></svg></button>
+      <button type="button" class="btn" id="last" aria-label="Last move" title="Last move (↓)"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 6l8 6-8 6z"/></svg></button>
+      <button type="button" class="btn" id="flip" title="Flip board (F)">Flip</button>
+      <button type="button" class="btn" id="undo">Undo</button>
+      <button type="button" class="btn primary" id="reset">Reset</button>
+    </nav>
+  </section>
+
+  <aside class="side">
+    <section id="context" class="context" hidden></section>
+
+    <div class="panel" id="panel-moves" role="tabpanel">
+      <div class="panel-head"><h2>Move list</h2><span id="moveCount"></span></div>
+      <div class="moves" id="moves"></div>
+      <div class="panel-head"><h2>PGN / FEN</h2><span>Paste · Load · Export</span></div>
+      <div class="pad">
+        <textarea id="pgn" spellcheck="false" aria-label="PGN or FEN" placeholder="Paste a PGN or FEN here…"></textarea>
+        <div class="actions">
+          <button type="button" class="btn primary" id="loadPgn">Load</button>
+          <button type="button" class="btn" id="exportPgn">Export</button>
+          <button type="button" class="btn" id="copyPgn">Copy</button>
+          <button type="button" class="btn" id="clearPgn">Clear</button>
+        </div>
+        <div class="actions">
+          <label class="btn">Import file<input type="file" id="importFile" accept=".pgn,.fen,.txt" class="offscreen"></label>
+          <button type="button" class="btn" id="downloadPgn">Save file</button>
+        </div>
+        <div class="fen-row"><b>FEN</b><code id="fen"></code><button type="button" class="btn small" id="copyFen">Copy</button></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-play" role="tabpanel" hidden>
+      <div class="panel-head"><h2>Practice</h2><span>Stockfish on this device</span></div>
+      <div class="pad rows">
+        <label class="row"><span>Play against engine</span><input type="checkbox" class="switch" id="opponent"></label>
+        <div class="row"><span>You play</span><div class="seg" id="playColor"><button type="button" data-value="w">White</button><button type="button" data-value="b">Black</button></div></div>
+        <label class="row stack"><span>Strength <output id="levelValue"></output></span><input type="range" id="level" min="1" max="8" step="1"></label>
+        <label class="row"><span>Hint arrow</span><input type="checkbox" class="switch" id="hint"></label>
+        <label class="row"><span>Position evaluation</span><input type="checkbox" class="switch" id="evaluation"></label>
+        <p class="note">Hints and evaluation pause during quizzes and puzzles. You can queue a premove while the engine thinks.</p>
+      </div>
+      <div class="panel-head"><h2>Generate</h2><span>Random positions</span></div>
+      <div class="pad generate">
+        <button type="button" class="btn" data-generate="4" data-label="Opening position"><b>Opening</b><small>Move 4</small></button>
+        <button type="button" class="btn" data-generate="10" data-label="Middlegame position"><b>Middle</b><small>Move 10</small></button>
+        <button type="button" class="btn" data-generate="20" data-label="Endgame position"><b>Endgame</b><small>Move 20</small></button>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-puzzles" role="tabpanel" hidden></div>
+    <div class="panel" id="panel-openings" role="tabpanel" hidden></div>
+    <div class="panel" id="panel-repertoire" role="tabpanel" hidden></div>
+    <div class="panel" id="panel-games" role="tabpanel" hidden></div>
+    <div class="panel" id="panel-endgames" role="tabpanel" hidden></div>
+    <div class="panel" id="panel-tools" role="tabpanel" hidden></div>
+    <div class="panel" id="panel-progress" role="tabpanel" hidden></div>
+
+    <div class="panel" id="panel-more" role="tabpanel" hidden>
+      <div class="panel-head"><h2>Board</h2></div>
+      <div class="pad rows">
+        <div class="row"><span>Colours</span><div class="seg" id="theme"><button type="button" data-value="blue">Harb blue</button><button type="button" data-value="slate">Slate</button></div></div>
+        <div class="row"><span>Pieces</span><div class="seg" id="pieces"><button type="button" data-value="staunty">Modern</button><button type="button" data-value="cburnett">Classic</button></div></div>
+        <label class="row"><span>Move sounds</span><input type="checkbox" class="switch" id="sound"></label>
+        <label class="row"><span>Legal move dots</span><input type="checkbox" class="switch" id="dests"></label>
+        <label class="row"><span>Coordinates</span><input type="checkbox" class="switch" id="coords"></label>
+        <label class="row"><span>Always promote to queen</span><input type="checkbox" class="switch" id="autoQueen"></label>
+        <p class="note">On a laptop, right-drag on the board to draw arrows; right-click a square to circle it.</p>
+        <p class="note" id="offline"></p>
+        <p class="note"><a href="LICENSES.txt">Open-source licences</a></p>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
